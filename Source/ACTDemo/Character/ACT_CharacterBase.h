@@ -12,6 +12,7 @@ class UACT_AbilitySystemComponent;
 class UGameplayAbility;
 class UACT_ComboComponent;
 class UACT_EquipmentComponent;
+class UACT_AttributeSet;
 
 /**
  * Common base class for player and enemy characters.
@@ -124,6 +125,9 @@ protected:
 	// Controls how quickly the character turns during attack startup.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Rotation", meta = (ClampMin = "0.0"))
 	float AttackTurnSpeed = 12.0f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Abilities")
+	TObjectPtr<UACT_AttributeSet> AttributeSet;
 
 private:
 	void InitializeAbilityActorInfo();

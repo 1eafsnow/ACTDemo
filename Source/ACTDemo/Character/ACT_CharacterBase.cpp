@@ -11,6 +11,7 @@
 #include "GameFramework/Controller.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "Weapon/ACT_EquipmentComponent.h"
+#include "Ability/ACT_AttributeSet.h"
 
 // Sets default values
 AACT_CharacterBase::AACT_CharacterBase()
@@ -28,9 +29,10 @@ AACT_CharacterBase::AACT_CharacterBase()
     GetCharacterMovement()->RotationRate = FRotator(0.0f, 540.0f, 0.0f);
 
     AbilitySystemComponent = CreateDefaultSubobject<UACT_AbilitySystemComponent>(TEXT("AbilitySystemComponent"));
-
     ComboComponent = CreateDefaultSubobject<UACT_ComboComponent>(TEXT("ComboComponent"));
     EquipmentComponent = CreateDefaultSubobject<UACT_EquipmentComponent>(TEXT("EquipmentComponent"));
+
+    AttributeSet = CreateDefaultSubobject<UACT_AttributeSet>(TEXT("AttributeSet"));
 }
 
 // Called when the game starts or when spawned

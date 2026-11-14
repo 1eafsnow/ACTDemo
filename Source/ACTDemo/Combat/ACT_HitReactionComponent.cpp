@@ -1,34 +1,56 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "Combat/ACT_HitReactionComponent.h"
+#include "Ability/ACT_AttributeSet.h"
+#include "Ability/ACT_GameplayEffect_Damage.h"
+#include "Weapon/ACT_Weapon.h"
+#include "AbilitySystemBlueprintLibrary.h"
+#include "AbilitySystemComponent.h"
+#include "GameplayEffect.h"
 
-// Sets default values for this component's properties
 UACT_HitReactionComponent::UACT_HitReactionComponent()
 {
-	// Set this component to be initialized when the game starts, and to be ticked every frame.  You can turn these features
-	// off to improve performance if you don't need them.
-	PrimaryComponentTick.bCanEverTick = true;
-
-	// ...
+    PrimaryComponentTick.bCanEverTick = false;
 }
 
-
-// Called when the game starts
-void UACT_HitReactionComponent::BeginPlay()
+bool UACT_HitReactionComponent::ReceiveHit(const FACT_HitInfo& HitInfo)
 {
-	Super::BeginPlay();
+    AActor* Target = GetOwner();
+    if (!IsValid(Target) || !Target->HasAuthority() || !IsValid(HitInfo.Attacker) || Target == HitInfo.Attacker || HitInfo.Damage <= 0.0f)
+    {
+        return false;
+    }
 
-	// ...
-	
+    UAbilitySystemComponent* TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Target);
+    UAbilitySystemComponent* SourceASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(HitInfo.Attacker);
+    if (!TargetASC || !SourceASC || !TargetASC->HasAttributeSetForAttribute(UACT_AttributeSet::GetHealthAttribute()) || TargetASC->GetNumericAttribute(UACT_AttributeSet::GetHealthAttribute()) <= 0.0f)
+    {
+        return false;
+    }
+
+    FGameplayEffectContextHandle Context = SourceASC->MakeEffectContext();
+    Context.AddSourceObject(HitInfo.Weapon);
+    Context.AddHitResult(HitInfo.HitResult);
+    FGameplayEffectSpecHandle Spec = SourceASC->MakeOutgoingSpec(UACT_GameplayEffect_Damage::StaticClass(), 1.0f, Context);
+    if (!Spec.IsValid())
+    {
+        return false;
+    }
+
+    Spec.Data->SetSetByCallerMagnitude(FGameplayTag::RequestGameplayTag(TEXT("Data.Damage")), -HitInfo.Damage);
+    const float PreviousHealth = TargetASC->GetNumericAttribute(UACT_AttributeSet::GetHealthAttribute());
+    SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data.Get(), TargetASC);
+    if (TargetASC->GetNumericAttribute(UACT_AttributeSet::GetHealthAttribute()) >= PreviousHealth)
+    {
+        return false;
+    }
+
+    OnHitReceived.Broadcast(HitInfo);
+    FGameplayEventData EventData;
+    EventData.EventTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Hit.React"));
+    EventData.Instigator = HitInfo.Attacker;
+    EventData.Target = Target;
+    EventData.OptionalObject = HitInfo.Weapon;
+    EventData.EventMagnitude = HitInfo.Damage;
+    EventData.ContextHandle = Context;
+    UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(Target, EventData.EventTag, EventData);
+    return true;
 }
-
-
-// Called every frame
-void UACT_HitReactionComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
-{
-	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-
-	// ...
-}
-

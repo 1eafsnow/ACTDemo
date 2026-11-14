@@ -12,6 +12,7 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "Weapon/ACT_EquipmentComponent.h"
 #include "Ability/ACT_AttributeSet.h"
+#include "Combat/ACT_HitReactionComponent.h"
 
 // Sets default values
 AACT_CharacterBase::AACT_CharacterBase()
@@ -33,6 +34,7 @@ AACT_CharacterBase::AACT_CharacterBase()
     EquipmentComponent = CreateDefaultSubobject<UACT_EquipmentComponent>(TEXT("EquipmentComponent"));
 
     AttributeSet = CreateDefaultSubobject<UACT_AttributeSet>(TEXT("AttributeSet"));
+    HitReactionComponent = CreateDefaultSubobject<UACT_HitReactionComponent>(TEXT("HitReactionComponent"));
 }
 
 // Called when the game starts or when spawned

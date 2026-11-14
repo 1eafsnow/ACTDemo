@@ -68,6 +68,12 @@ void UACT_GameplayAbility_Combo::ActivateAbility(const FGameplayAbilitySpecHandl
     bOwnsTurnWindow = false;
     TurnWindowCharacter.Reset();
 
+    if (!StartHitWindowEventTasks())
+    {
+        EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+        return;
+    }
+
     if (!StartTurnWindowEventTasks())
     {
         UE_LOG(LogTemp, Warning, TEXT("Failed to start attack turn window event tasks."));
@@ -235,6 +241,7 @@ bool UACT_GameplayAbility_Combo::TransitionToAttack(const FACT_ComboNode& Attack
     }
 
     bCanMoveCancel = false;
+    StopWeaponHitDetection();
     AnimInstance->Montage_JumpToSection(AttackNode.SectionName, ActiveMontage);
     ActiveComboComponent->NotifyAttackStarted();
     return true;
@@ -336,6 +343,7 @@ void UACT_GameplayAbility_Combo::EndAbility(const FGameplayAbilitySpecHandle Han
     }
 
     bEndingAbility = true;
+    StopWeaponHitDetection();
 
     if (ActiveComboComponent && bOwnsCombo)
     {
@@ -441,4 +449,54 @@ void UACT_GameplayAbility_Combo::TryCancelForMovement()
     bCanMoveCancel = false;
 
     EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, true);
+}
+
+bool UACT_GameplayAbility_Combo::StartHitWindowEventTasks()
+{
+    const FGameplayTag OpenTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Attack.HitWindow.Open"));
+    const FGameplayTag CloseTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Attack.HitWindow.Close"));
+    UAbilityTask_WaitGameplayEvent* OpenTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, OpenTag, nullptr, false, true);
+    UAbilityTask_WaitGameplayEvent* CloseTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, CloseTag, nullptr, false, true);
+    if (!OpenTask || !CloseTask)
+    {
+        return false;
+    }
+
+    OpenTask->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Combo::HandleHitWindowOpen);
+    CloseTask->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Combo::HandleHitWindowClose);
+    OpenTask->ReadyForActivation();
+    CloseTask->ReadyForActivation();
+    return true;
+}
+
+void UACT_GameplayAbility_Combo::HandleHitWindowOpen(FGameplayEventData Payload)
+{
+    if (bEndingAbility || !bOwnsCombo || ActiveHitWeapon.IsValid())
+    {
+        return;
+    }
+
+    AACT_CharacterBase* Character = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo());
+    UACT_EquipmentComponent* Equipment = Character ? Character->GetEquipmentComponent() : nullptr;
+    AACT_Weapon* Weapon = Equipment ? Equipment->GetEquippedWeapon() : nullptr;
+    if (IsValid(Weapon))
+    {
+        ActiveHitWeapon = Weapon;
+        Weapon->StartHitDetection();
+    }
+}
+
+void UACT_GameplayAbility_Combo::HandleHitWindowClose(FGameplayEventData Payload)
+{
+    StopWeaponHitDetection();
+}
+
+void UACT_GameplayAbility_Combo::StopWeaponHitDetection()
+{
+    if (AACT_Weapon* Weapon = ActiveHitWeapon.Get())
+    {
+        Weapon->StopHitDetection();
+    }
+
+    ActiveHitWeapon.Reset();
 }

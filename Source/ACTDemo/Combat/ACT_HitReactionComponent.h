@@ -1,28 +1,23 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Combat/ACT_HitInfo.h"
 #include "ACT_HitReactionComponent.generated.h"
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FACT_OnHitReceived, const FACT_HitInfo&, HitInfo);
 
-UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
+UCLASS(ClassGroup = (Combat), meta = (BlueprintSpawnableComponent))
 class ACTDEMO_API UACT_HitReactionComponent : public UActorComponent
 {
-	GENERATED_BODY()
+    GENERATED_BODY()
 
-public:	
-	// Sets default values for this component's properties
-	UACT_HitReactionComponent();
+public:
+    UACT_HitReactionComponent();
 
-protected:
-	// Called when the game starts
-	virtual void BeginPlay() override;
+    // Returns true when the hit was accepted and its damage was applied.
+    bool ReceiveHit(const FACT_HitInfo& HitInfo);
 
-public:	
-	// Called every frame
-	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
-
-		
+    UPROPERTY(BlueprintAssignable, Category = "Combat|Hit")
+    FACT_OnHitReceived OnHitReceived;
 };

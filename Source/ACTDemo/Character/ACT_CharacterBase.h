@@ -13,6 +13,7 @@ class UGameplayAbility;
 class UACT_ComboComponent;
 class UACT_EquipmentComponent;
 class UACT_AttributeSet;
+class UACT_HitReactionComponent;
 
 /**
  * Common base class for player and enemy characters.
@@ -23,6 +24,9 @@ class ACTDEMO_API AACT_CharacterBase : public ACharacter, public IAbilitySystemI
 	GENERATED_BODY()
 
 protected:
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	TObjectPtr<UACT_HitReactionComponent> HitReactionComponent;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	TObjectPtr<UACT_ComboComponent> ComboComponent;
 

@@ -36,6 +36,16 @@ private:
     bool StartFirstAttack(const FACT_ComboNode& AttackNode);
     bool TransitionToAttack(const FACT_ComboNode& AttackNode);
     bool StartWindowEventTasks();
+    bool StartHitWindowEventTasks();
+    void StopWeaponHitDetection();
+
+    UFUNCTION()
+    void HandleHitWindowOpen(FGameplayEventData Payload);
+
+    UFUNCTION()
+    void HandleHitWindowClose(FGameplayEventData Payload);
+
+    TWeakObjectPtr<class AACT_Weapon> ActiveHitWeapon;
 
     UFUNCTION()
     void HandleWindowOpen(FGameplayEventData Payload);

@@ -65,5 +65,5 @@ void UACT_AttackComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
     }
 
     const FRotator TargetRotation(0.0f, AttackDirection.Rotation().Yaw, 0.0f);
-    OwnerCharacter->SetActorRotation(FMath::RInterpTo(OwnerCharacter->GetActorRotation(), TargetRotation, DeltaTime, OwnerCharacter->GetAttackTurnSpeed()));
+    OwnerCharacter->SetActorRotation(FMath::RInterpTo(OwnerCharacter->GetActorRotation(), TargetRotation, DeltaTime, AttackTurnSpeed));
 }

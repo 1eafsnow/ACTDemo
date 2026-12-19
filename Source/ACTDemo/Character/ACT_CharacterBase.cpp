@@ -241,11 +241,6 @@ void AACT_CharacterBase::UpdateTargetLock(float DeltaTime)
     SetActorRotation(NewCharacterRotation);
 }
 
-bool AACT_CharacterBase::RequestLightAttack(FGameplayTag AbilityTag, FGameplayTag InputTag)
-{
-    return AttackComponent && AttackComponent->RequestLightAttack(AbilityTag, InputTag);
-}
-
 void AACT_CharacterBase::SetMoveIntent(const FVector& Direction)
 {
     const bool bPreviouslyHadInput = HasMoveIntent();
@@ -266,19 +261,6 @@ bool AACT_CharacterBase::HasMoveIntent() const
 {
     constexpr float InputThreshold = 0.1f;
     return MoveIntent.SizeSquared2D() > FMath::Square(InputThreshold);
-}
-
-void AACT_CharacterBase::SetAttackTurnWindow(bool bOpen)
-{
-    if (AttackComponent)
-    {
-        AttackComponent->SetAttackTurnWindow(bOpen);
-    }
-}
-
-bool AACT_CharacterBase::IsAttackTurnWindowOpen() const
-{
-    return AttackComponent && AttackComponent->IsAttackTurnWindowOpen();
 }
 
 UACT_EquipmentComponent* AACT_CharacterBase::GetEquipmentComponent() const

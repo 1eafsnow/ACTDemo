@@ -24,6 +24,11 @@ public:
     UFUNCTION(BlueprintPure, Category = "Combat|Rotation")
     bool IsAttackTurnWindowOpen() const { return bAttackTurnWindowOpen; }
 
+protected:
+    // Controls how quickly the character turns during attack startup.
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Rotation", meta = (ClampMin = "0.0"))
+    float AttackTurnSpeed = 12.0f;
+
 private:
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
     void CaptureAttackDirection(const AACT_CharacterBase& OwnerCharacter);

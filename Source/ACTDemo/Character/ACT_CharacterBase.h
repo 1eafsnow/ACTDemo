@@ -47,8 +47,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Character|Movement")
 	FVector GetMoveIntent() const { return MoveIntent; }
 
-	float GetAttackTurnSpeed() const { return AttackTurnSpeed; }
-
 	UFUNCTION(BlueprintPure, Category = "Equipment")
 	UACT_EquipmentComponent* GetEquipmentComponent() const;
 
@@ -87,23 +85,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Target Lock")
 	AActor* GetLockTarget() const;
 
-	/** Starts an attack ability or submits input to the active combo. */
-	UFUNCTION(BlueprintCallable, Category = "Combat")
-	bool RequestLightAttack(FGameplayTag AbilityTag, FGameplayTag InputTag);
-
 	/** Stores the current movement input in world space. */
 	void SetMoveIntent(const FVector& Direction);
 
 	/** Returns whether the character currently has movement input. */
 	UFUNCTION(BlueprintPure, Category = "Character|Movement")
 	bool HasMoveIntent() const;
-
-	/** Opens or closes the attack turning window. */
-	UFUNCTION(BlueprintCallable, Category = "Combat|Rotation")
-	void SetAttackTurnWindow(bool bOpen);
-
-	UFUNCTION(BlueprintPure, Category = "Combat|Rotation")
-	bool IsAttackTurnWindowOpen() const;
 
 protected:
 	virtual void PossessedBy(AController* NewController) override;
@@ -137,10 +124,6 @@ protected:
 	// Additional downward camera pitch while locked onto a target.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Target Lock|Camera", meta = (ClampMin = "0.0", ClampMax = "45.0"))
 	float LockCameraDownPitch = 20.0f;
-
-	// Controls how quickly the character turns during attack startup.
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Rotation", meta = (ClampMin = "0.0"))
-	float AttackTurnSpeed = 12.0f;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Abilities")
 	TObjectPtr<UACT_AttributeSet> AttributeSet;

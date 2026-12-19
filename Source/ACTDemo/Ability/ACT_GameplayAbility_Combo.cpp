@@ -12,6 +12,7 @@
 #include "Character/ACT_CharacterBase.h"
 #include "Weapon/ACT_EquipmentComponent.h"
 #include "Weapon/ACT_Weapon.h"
+#include "Debug/ACT_Debug.h"
 
 UACT_GameplayAbility_Combo::UACT_GameplayAbility_Combo()
 {

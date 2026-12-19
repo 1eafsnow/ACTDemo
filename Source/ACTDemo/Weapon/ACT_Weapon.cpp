@@ -4,6 +4,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "CollisionShape.h"
+#include "Debug/ACT_Debug.h"
 
 AACT_Weapon::AACT_Weapon()
 {

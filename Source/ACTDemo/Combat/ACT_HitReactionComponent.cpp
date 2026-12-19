@@ -5,6 +5,7 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
 #include "GameplayEffect.h"
+#include "Debug/ACT_Debug.h"
 
 UACT_HitReactionComponent::UACT_HitReactionComponent()
 {

@@ -74,6 +74,11 @@ void AACT_PlayerController::SetupInputComponent()
         EnhancedInput->BindAction(LightAttackAction, ETriggerEvent::Triggered, this, &AACT_PlayerController::LightAttack);
     }
 
+    if (DodgeAction)
+    {
+        EnhancedInput->BindAction(DodgeAction, ETriggerEvent::Started, this, &AACT_PlayerController::Dodge);
+    }
+
     if (TargetLockAction)
     {
         EnhancedInput->BindAction(TargetLockAction, ETriggerEvent::Triggered, this, &AACT_PlayerController::ToggleTargetLock);
@@ -148,5 +153,13 @@ void AACT_PlayerController::ToggleTargetLock()
     if (ControlledCharacter)
     {
         ControlledCharacter->ToggleTargetLock();
+    }
+}
+void AACT_PlayerController::Dodge()
+{
+    if (AACT_CharacterBase* ControlledCharacter = Cast<AACT_CharacterBase>(GetPawn()))
+    {
+        const FGameplayTag Tag = DodgeAbilityTag.IsValid() ? DodgeAbilityTag : FGameplayTag::RequestGameplayTag(TEXT("Ability.Dodge"));
+        ControlledCharacter->TryActivateAbilityByTag(Tag);
     }
 }

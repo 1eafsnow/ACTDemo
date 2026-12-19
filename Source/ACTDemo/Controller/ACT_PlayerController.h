@@ -50,7 +50,14 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
     TObjectPtr<UInputAction> TargetLockAction;
 
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+    TObjectPtr<UInputAction> DodgeAction;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input", meta = (Categories = "Ability"))
+    FGameplayTag DodgeAbilityTag;
+
 private:
+    void Dodge();
     void Move(const FInputActionValue& Value);
     void StopMove();
     void Look(const FInputActionValue& Value);

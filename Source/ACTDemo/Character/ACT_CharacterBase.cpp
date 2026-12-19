@@ -61,7 +61,7 @@ void AACT_CharacterBase::Tick(float DeltaTime)
 
 void AACT_CharacterBase::MoveInWorldDirection(FVector Direction, float Scale)
 {
-    if (ComboComponent && ComboComponent->IsComboActive())
+    if ((ComboComponent && ComboComponent->IsComboActive()) || (AbilitySystemComponent && AbilitySystemComponent->HasMatchingGameplayTag(FGameplayTag::RequestGameplayTag(TEXT("State.Dodging")))))
     {
         return;
     }
@@ -234,6 +234,12 @@ void AACT_CharacterBase::UpdateTargetLock(float DeltaTime)
     const FRotator TargetCameraRotation(TargetRotation.Pitch - LockCameraDownPitch, TargetRotation.Yaw, 0.0f);
     const FRotator NewControlRotation = FMath::RInterpTo(CurrentControlRotation, TargetCameraRotation, DeltaTime, LockCameraRotationSpeed);
     Controller->SetControlRotation(NewControlRotation);
+
+    // Keep the camera tracking while preserving the sampled root motion direction.
+    if (AbilitySystemComponent && AbilitySystemComponent->HasMatchingGameplayTag(FGameplayTag::RequestGameplayTag(TEXT("State.Dodging"))))
+    {
+        return;
+    }
 
     const FRotator CurrentCharacterRotation = GetActorRotation();
     const FRotator TargetCharacterRotation(0.0f, TargetRotation.Yaw, 0.0f);

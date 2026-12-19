@@ -27,6 +27,11 @@ bool UACT_HitReactionComponent::ReceiveHit(const FACT_HitInfo& HitInfo)
         return false;
     }
 
+    if (TargetASC->HasMatchingGameplayTag(FGameplayTag::RequestGameplayTag(TEXT("State.Invincible"))))
+    {
+        return false;
+    }
+
     FGameplayEffectContextHandle Context = SourceASC->MakeEffectContext();
     Context.AddSourceObject(HitInfo.Weapon);
     Context.AddHitResult(HitInfo.HitResult);

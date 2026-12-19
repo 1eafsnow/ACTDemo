@@ -86,8 +86,8 @@ private:
     UFUNCTION()
     void HandleTurnWindowClose(FGameplayEventData Payload);
 
-    TWeakObjectPtr<class AACT_CharacterBase> TurnWindowCharacter;
-    bool bOwnsTurnWindow = false;
+    TWeakObjectPtr<class UACT_AttackComponent> TurnWindowComponent;
+    void CloseTurnWindow();
 
     UFUNCTION()
     void HandleMoveInput(FGameplayEventData Payload);

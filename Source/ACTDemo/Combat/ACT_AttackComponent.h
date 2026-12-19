@@ -1,28 +1,33 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "GameplayTagContainer.h"
 #include "ACT_AttackComponent.generated.h"
 
+class AACT_CharacterBase;
 
-UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
+UCLASS(ClassGroup = (Combat), meta = (BlueprintSpawnableComponent))
 class ACTDEMO_API UACT_AttackComponent : public UActorComponent
 {
-	GENERATED_BODY()
+    GENERATED_BODY()
 
-public:	
-	// Sets default values for this component's properties
-	UACT_AttackComponent();
+public:
+    UACT_AttackComponent();
 
-protected:
-	// Called when the game starts
-	virtual void BeginPlay() override;
+    UFUNCTION(BlueprintCallable, Category = "Combat")
+    bool RequestLightAttack(FGameplayTag AbilityTag, FGameplayTag InputTag);
 
-public:	
-	// Called every frame
-	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+    UFUNCTION(BlueprintCallable, Category = "Combat|Rotation")
+    void SetAttackTurnWindow(bool bOpen);
 
-		
+    UFUNCTION(BlueprintPure, Category = "Combat|Rotation")
+    bool IsAttackTurnWindowOpen() const { return bAttackTurnWindowOpen; }
+
+private:
+    virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+    void CaptureAttackDirection(const AACT_CharacterBase& OwnerCharacter);
+
+    FVector AttackDirection = FVector::ZeroVector;
+    bool bAttackTurnWindowOpen = false;
 };

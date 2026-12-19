@@ -2,6 +2,7 @@
 
 
 #include "Character/ACT_CharacterBase.h"
+#include "Combat/ACT_AttackComponent.h"
 #include "Debug/ACT_Debug.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Ability/ACT_AbilitySystemComponent.h"
@@ -30,6 +31,7 @@ AACT_CharacterBase::AACT_CharacterBase()
     GetCharacterMovement()->RotationRate = FRotator(0.0f, 540.0f, 0.0f);
 
     AbilitySystemComponent = CreateDefaultSubobject<UACT_AbilitySystemComponent>(TEXT("AbilitySystemComponent"));
+    AttackComponent = CreateDefaultSubobject<UACT_AttackComponent>(TEXT("AttackComponent"));
     ComboComponent = CreateDefaultSubobject<UACT_ComboComponent>(TEXT("ComboComponent"));
     EquipmentComponent = CreateDefaultSubobject<UACT_EquipmentComponent>(TEXT("EquipmentComponent"));
 
@@ -54,11 +56,6 @@ void AACT_CharacterBase::Tick(float DeltaTime)
     if (bHadLockTarget)
     {
         UpdateTargetLock(DeltaTime);
-    }
-
-    if (bAttackTurnWindowOpen)
-    {
-        UpdateAttackTurn(DeltaTime);
     }
 }
 
@@ -162,7 +159,7 @@ void AACT_CharacterBase::UnlockTarget()
 
     GetCharacterMovement()->bOrientRotationToMovement = bPreviousOrientRotationToMovement;
 
-    SetActorTickEnabled(bAttackTurnWindowOpen);
+    SetActorTickEnabled(false);
 }
 
 bool AACT_CharacterBase::IsTargetLocked() const
@@ -246,32 +243,7 @@ void AACT_CharacterBase::UpdateTargetLock(float DeltaTime)
 
 bool AACT_CharacterBase::RequestLightAttack(FGameplayTag AbilityTag, FGameplayTag InputTag)
 {
-    if (!ComboComponent || !AbilityTag.IsValid() || !InputTag.IsValid())
-    {
-        return false;
-    }
-
-    if (ComboComponent->IsComboActive())
-    {
-        if (!ComboComponent->SubmitInput(InputTag))
-        {
-            return false;
-        }
-
-        CaptureAttackDirection();
-
-        const FGameplayTag EventTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Combo.Input"));
-
-        FGameplayEventData EventData;
-        EventData.EventTag = EventTag;
-        EventData.Instigator = this;
-
-        UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(this, EventTag, EventData);
-        return true;
-    }
-
-    CaptureAttackDirection();
-    return TryActivateAbilityByTag(AbilityTag);
+    return AttackComponent && AttackComponent->RequestLightAttack(AbilityTag, InputTag);
 }
 
 void AACT_CharacterBase::SetMoveIntent(const FVector& Direction)
@@ -298,32 +270,15 @@ bool AACT_CharacterBase::HasMoveIntent() const
 
 void AACT_CharacterBase::SetAttackTurnWindow(bool bOpen)
 {
-    bAttackTurnWindowOpen = bOpen;
-
-    SetActorTickEnabled(bHadLockTarget || bAttackTurnWindowOpen);
+    if (AttackComponent)
+    {
+        AttackComponent->SetAttackTurnWindow(bOpen);
+    }
 }
 
 bool AACT_CharacterBase::IsAttackTurnWindowOpen() const
 {
-    return bAttackTurnWindowOpen;
-}
-
-void AACT_CharacterBase::UpdateAttackTurn(float DeltaTime)
-{
-    if (!bAttackTurnWindowOpen || IsTargetLocked() || AttackDirection.IsNearlyZero())
-    {
-        return;
-    }
-
-    const FRotator TargetRotation(0.0f, AttackDirection.Rotation().Yaw, 0.0f);
-    const FRotator NewRotation = FMath::RInterpTo(GetActorRotation(), TargetRotation, DeltaTime, AttackTurnSpeed);
-
-    SetActorRotation(NewRotation);
-}
-
-void AACT_CharacterBase::CaptureAttackDirection()
-{
-    AttackDirection = MoveIntent.IsNearlyZero() ? GetActorForwardVector().GetSafeNormal2D() : MoveIntent.GetSafeNormal2D();
+    return AttackComponent && AttackComponent->IsAttackTurnWindowOpen();
 }
 
 UACT_EquipmentComponent* AACT_CharacterBase::GetEquipmentComponent() const

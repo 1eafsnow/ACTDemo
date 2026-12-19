@@ -1,34 +1,69 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "Combat/ACT_AttackComponent.h"
+#include "Character/ACT_CharacterBase.h"
+#include "Combo/ACT_ComboComponent.h"
+#include "AbilitySystemBlueprintLibrary.h"
+#include "Abilities/GameplayAbilityTypes.h"
 
-// Sets default values for this component's properties
 UACT_AttackComponent::UACT_AttackComponent()
 {
-	// Set this component to be initialized when the game starts, and to be ticked every frame.  You can turn these features
-	// off to improve performance if you don't need them.
-	PrimaryComponentTick.bCanEverTick = true;
-
-	// ...
+    PrimaryComponentTick.bCanEverTick = true;
+    PrimaryComponentTick.bStartWithTickEnabled = false;
 }
 
-
-// Called when the game starts
-void UACT_AttackComponent::BeginPlay()
+bool UACT_AttackComponent::RequestLightAttack(FGameplayTag AbilityTag, FGameplayTag InputTag)
 {
-	Super::BeginPlay();
+    AACT_CharacterBase* OwnerCharacter = Cast<AACT_CharacterBase>(GetOwner());
+    UACT_ComboComponent* ComboComponent = OwnerCharacter ? OwnerCharacter->FindComponentByClass<UACT_ComboComponent>() : nullptr;
+    if (!ComboComponent || !AbilityTag.IsValid() || !InputTag.IsValid())
+    {
+        return false;
+    }
 
-	// ...
-	
+    if (ComboComponent->IsComboActive())
+    {
+        if (!ComboComponent->SubmitInput(InputTag))
+        {
+            return false;
+        }
+
+        CaptureAttackDirection(*OwnerCharacter);
+
+        const FGameplayTag EventTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Combo.Input"));
+
+        FGameplayEventData EventData;
+        EventData.EventTag = EventTag;
+        EventData.Instigator = OwnerCharacter;
+
+        UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(OwnerCharacter, EventTag, EventData);
+        return true;
+    }
+
+    CaptureAttackDirection(*OwnerCharacter);
+    return OwnerCharacter->TryActivateAbilityByTag(AbilityTag);
 }
 
+void UACT_AttackComponent::CaptureAttackDirection(const AACT_CharacterBase& OwnerCharacter)
+{
+    const FVector Intent = OwnerCharacter.GetMoveIntent();
+    AttackDirection = Intent.IsNearlyZero() ? OwnerCharacter.GetActorForwardVector().GetSafeNormal2D() : Intent.GetSafeNormal2D();
+}
 
-// Called every frame
+void UACT_AttackComponent::SetAttackTurnWindow(bool bOpen)
+{
+    bAttackTurnWindowOpen = bOpen;
+    SetComponentTickEnabled(bOpen);
+}
+
 void UACT_AttackComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
-	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+    Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	// ...
+    AACT_CharacterBase* OwnerCharacter = Cast<AACT_CharacterBase>(GetOwner());
+    if (!OwnerCharacter || !bAttackTurnWindowOpen || OwnerCharacter->IsTargetLocked() || AttackDirection.IsNearlyZero())
+    {
+        return;
+    }
+
+    const FRotator TargetRotation(0.0f, AttackDirection.Rotation().Yaw, 0.0f);
+    OwnerCharacter->SetActorRotation(FMath::RInterpTo(OwnerCharacter->GetActorRotation(), TargetRotation, DeltaTime, OwnerCharacter->GetAttackTurnSpeed()));
 }
-

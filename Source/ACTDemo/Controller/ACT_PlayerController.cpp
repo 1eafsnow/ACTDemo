@@ -3,6 +3,7 @@
 
 #include "Controller/ACT_PlayerController.h"
 #include "Character/ACT_CharacterBase.h"
+#include "Combat/ACT_AttackComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
@@ -134,7 +135,8 @@ void AACT_PlayerController::LightAttack()
         return;
     }
 
-    const bool bAccepted = ControlledCharacter->RequestLightAttack(LightAttackAbilityTag, LightAttackInputTag);
+    UACT_AttackComponent* AttackComponent = ControlledCharacter->GetAttackComponent();
+    const bool bAccepted = AttackComponent && AttackComponent->RequestLightAttack(LightAttackAbilityTag, LightAttackInputTag);
 
     UE_LOG(LogTemp, Log, TEXT("Light attack input %s."), bAccepted ? TEXT("accepted") : TEXT("not accepted"));
 }

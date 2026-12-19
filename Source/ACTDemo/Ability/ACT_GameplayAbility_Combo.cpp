@@ -10,6 +10,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Actor.h"
 #include "Character/ACT_CharacterBase.h"
+#include "Combat/ACT_AttackComponent.h"
 #include "Weapon/ACT_EquipmentComponent.h"
 #include "Weapon/ACT_Weapon.h"
 #include "Debug/ACT_Debug.h"
@@ -66,8 +67,7 @@ void UACT_GameplayAbility_Combo::ActivateAbility(const FGameplayAbilitySpecHandl
         return;
     }
 
-    bOwnsTurnWindow = false;
-    TurnWindowCharacter.Reset();
+    TurnWindowComponent.Reset();
 
     if (!StartHitWindowEventTasks())
     {
@@ -243,6 +243,7 @@ bool UACT_GameplayAbility_Combo::TransitionToAttack(const FACT_ComboNode& Attack
 
     bCanMoveCancel = false;
     StopWeaponHitDetection();
+    CloseTurnWindow();
     AnimInstance->Montage_JumpToSection(AttackNode.SectionName, ActiveMontage);
     ActiveComboComponent->NotifyAttackStarted();
     return true;
@@ -357,16 +358,7 @@ void UACT_GameplayAbility_Combo::EndAbility(const FGameplayAbilitySpecHandle Han
     bTransitionReached = false;
     bCanMoveCancel = false;
 
-    if (bOwnsTurnWindow)
-    {
-        if (AACT_CharacterBase* CharacterBase = TurnWindowCharacter.Get())
-        {
-            CharacterBase->SetAttackTurnWindow(false);
-        }
-
-        bOwnsTurnWindow = false;
-        TurnWindowCharacter.Reset();
-    }
+    CloseTurnWindow();
 
     Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
@@ -396,31 +388,29 @@ bool UACT_GameplayAbility_Combo::StartTurnWindowEventTasks()
 void UACT_GameplayAbility_Combo::HandleTurnWindowOpen(FGameplayEventData Payload)
 {
     AACT_CharacterBase* CharacterBase = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo());
-
-    if (!CharacterBase)
+    UACT_AttackComponent* AttackComponent = CharacterBase ? CharacterBase->GetAttackComponent() : nullptr;
+    if (bEndingAbility || !bOwnsCombo || !IsValid(AttackComponent))
     {
         return;
     }
 
-    TurnWindowCharacter = CharacterBase;
-    bOwnsTurnWindow = true;
-    CharacterBase->SetAttackTurnWindow(true);
+    TurnWindowComponent = AttackComponent;
+    AttackComponent->SetAttackTurnWindow(true);
 }
 
 void UACT_GameplayAbility_Combo::HandleTurnWindowClose(FGameplayEventData Payload)
 {
-    if (!bOwnsTurnWindow)
+    CloseTurnWindow();
+}
+
+void UACT_GameplayAbility_Combo::CloseTurnWindow()
+{
+    if (UACT_AttackComponent* AttackComponent = TurnWindowComponent.Get())
     {
-        return;
+        AttackComponent->SetAttackTurnWindow(false);
     }
 
-    if (AACT_CharacterBase* CharacterBase = TurnWindowCharacter.Get())
-    {
-        CharacterBase->SetAttackTurnWindow(false);
-    }
-
-    bOwnsTurnWindow = false;
-    TurnWindowCharacter.Reset();
+    TurnWindowComponent.Reset();
 }
 
 void UACT_GameplayAbility_Combo::HandleMoveInput(FGameplayEventData Payload)

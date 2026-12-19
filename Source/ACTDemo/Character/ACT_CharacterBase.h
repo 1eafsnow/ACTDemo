@@ -10,6 +10,7 @@
 
 class UACT_AbilitySystemComponent;
 class UGameplayAbility;
+class UACT_AttackComponent;
 class UACT_ComboComponent;
 class UACT_EquipmentComponent;
 class UACT_AttributeSet;
@@ -25,6 +26,9 @@ class ACTDEMO_API AACT_CharacterBase : public ACharacter, public IAbilitySystemI
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	TObjectPtr<UACT_AttackComponent> AttackComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	TObjectPtr<UACT_HitReactionComponent> HitReactionComponent;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
@@ -36,6 +40,14 @@ protected:
 public:
 	// Sets default values for this character's properties
 	AACT_CharacterBase();
+
+	UFUNCTION(BlueprintPure, Category = "Combat")
+	UACT_AttackComponent* GetAttackComponent() const { return AttackComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Character|Movement")
+	FVector GetMoveIntent() const { return MoveIntent; }
+
+	float GetAttackTurnSpeed() const { return AttackTurnSpeed; }
 
 	UFUNCTION(BlueprintPure, Category = "Equipment")
 	UACT_EquipmentComponent* GetEquipmentComponent() const;
@@ -146,12 +158,5 @@ private:
 	bool bHadLockTarget = false;
 	bool bPreviousOrientRotationToMovement = true;
 
-	void UpdateAttackTurn(float DeltaTime);
-
 	FVector MoveIntent = FVector::ZeroVector;
-	bool bAttackTurnWindowOpen = false;
-
-	void CaptureAttackDirection();
-
-	FVector AttackDirection = FVector::ForwardVector;
 };

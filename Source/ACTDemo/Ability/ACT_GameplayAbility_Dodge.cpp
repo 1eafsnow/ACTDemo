@@ -69,7 +69,7 @@ void UACT_GameplayAbility_Dodge::ActivateAbility(const FGameplayAbilitySpecHandl
     }
 
     UAbilityTask_WaitGameplayEvent* Window = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, FGameplayTag::RequestGameplayTag(TEXT("Event.Dodge.Invincible")), nullptr, false, false);
-    UAbilityTask_WaitGameplayEvent* Recovery = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, FGameplayTag::RequestGameplayTag(TEXT("Event.Dodge.Recovery.Open")), nullptr, true, true);
+    UAbilityTask_WaitGameplayEvent* Recovery = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, FGameplayTag::RequestGameplayTag(TEXT("Event.Dodge.Recovery")), nullptr, true, true);
     UAbilityTask_WaitGameplayEvent* Move = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, FGameplayTag::RequestGameplayTag(TEXT("Event.Move.Input")), nullptr, false, true);
     UAbilityTask_PlayMontageAndWait* Playback = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, Montage);
     if (!Window || !Recovery || !Move || !Playback || !CommitAbility(Handle, ActorInfo, ActivationInfo))
@@ -112,7 +112,7 @@ void UACT_GameplayAbility_Dodge::HandleRecoveryInput(FGameplayEventData Payload)
         return;
     }
 
-    if (!bInRecovery && Payload.EventTag == FGameplayTag::RequestGameplayTag(TEXT("Event.Dodge.Recovery.Open")))
+    if (!bInRecovery && Payload.EventTag == FGameplayTag::RequestGameplayTag(TEXT("Event.Dodge.Recovery")))
     {
         bInRecovery = true;
         // Release the configured actions, but keep rolling until one actually activates.

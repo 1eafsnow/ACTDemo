@@ -58,6 +58,7 @@ protected:
 
 private:
     void Dodge();
+    void ReleaseDodge();
     void Move(const FInputActionValue& Value);
     void StopMove();
     void Look(const FInputActionValue& Value);

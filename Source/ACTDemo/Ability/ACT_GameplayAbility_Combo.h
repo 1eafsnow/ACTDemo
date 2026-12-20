@@ -93,6 +93,7 @@ private:
     void HandleMoveInput(FGameplayEventData Payload);
 
     void TryCancelForMovement();
+    void CancelRecovery();
 
-    bool bCanMoveCancel = false;
+    bool bCanCancelRecovery = false;
 };

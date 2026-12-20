@@ -4,6 +4,7 @@
 #include "Controller/ACT_PlayerController.h"
 #include "Character/ACT_CharacterBase.h"
 #include "Combat/ACT_AttackComponent.h"
+#include "Combo/ACT_ComboComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
@@ -77,6 +78,8 @@ void AACT_PlayerController::SetupInputComponent()
     if (DodgeAction)
     {
         EnhancedInput->BindAction(DodgeAction, ETriggerEvent::Started, this, &AACT_PlayerController::Dodge);
+        EnhancedInput->BindAction(DodgeAction, ETriggerEvent::Completed, this, &AACT_PlayerController::ReleaseDodge);
+        EnhancedInput->BindAction(DodgeAction, ETriggerEvent::Canceled, this, &AACT_PlayerController::ReleaseDodge);
     }
 
     if (TargetLockAction)
@@ -160,6 +163,25 @@ void AACT_PlayerController::Dodge()
     if (AACT_CharacterBase* ControlledCharacter = Cast<AACT_CharacterBase>(GetPawn()))
     {
         const FGameplayTag Tag = DodgeAbilityTag.IsValid() ? DodgeAbilityTag : FGameplayTag::RequestGameplayTag(TEXT("Ability.Dodge"));
+        if (UACT_ComboComponent* Combo = ControlledCharacter->FindComponentByClass<UACT_ComboComponent>())
+        {
+            if (Combo->IsComboActive() && !Combo->OnDodgeCancel.IsBound())
+            {
+                Combo->HeldDodgeTag = Tag;
+                return;
+            }
+        }
         ControlledCharacter->TryActivateAbilityByTag(Tag);
+    }
+}
+
+void AACT_PlayerController::ReleaseDodge()
+{
+    if (APawn* ControlledPawn = GetPawn())
+    {
+        if (UACT_ComboComponent* Combo = ControlledPawn->FindComponentByClass<UACT_ComboComponent>())
+        {
+            Combo->HeldDodgeTag = FGameplayTag();
+        }
     }
 }

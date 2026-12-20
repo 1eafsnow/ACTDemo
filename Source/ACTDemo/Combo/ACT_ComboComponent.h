@@ -62,6 +62,10 @@ public:
     UFUNCTION(BlueprintPure, Category = "Combo")
     bool IsComboActive() const;
 
+    // Bound only during the interruptible part of an attack.
+    FSimpleDelegate OnDodgeCancel;
+    FGameplayTag HeldDodgeTag;
+
     UFUNCTION(BlueprintPure, Category = "Combo")
     bool IsInputWindowOpen() const;
 
@@ -78,7 +82,7 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "Combo")
     FACT_OnAttackStarted OnAttackStarted;
 
-    /** Saves the current combo node for a short time after movement cancellation. */
+    /** Saves the current combo node for a short time after movement or dodge cancellation. */
     void StartResumeWindow();
 
     /** Clears any saved combo continuation. */
@@ -87,7 +91,7 @@ public:
 protected:
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-    // Time allowed to continue a combo after movement cancellation.
+    // Time allowed to continue a combo after movement or dodge cancellation.
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combo", meta = (ClampMin = "0.0"))
     float ResumeWindowDuration = 0.5f;
 

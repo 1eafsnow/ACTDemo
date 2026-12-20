@@ -58,7 +58,7 @@ void UACT_GameplayAbility_Combo::ActivateAbility(const FGameplayAbilitySpecHandl
     ActiveComboComponent = nullptr;
     ActiveMontage = nullptr;
     bTransitionReached = false;
-    bCanMoveCancel = false;
+    bCanCancelRecovery = false;
 
     if (!ActorInfo || !ActorInfo->AvatarActor.IsValid() || !EntryInputTag.IsValid())
     {
@@ -241,7 +241,8 @@ bool UACT_GameplayAbility_Combo::TransitionToAttack(const FACT_ComboNode& Attack
         return false;
     }
 
-    bCanMoveCancel = false;
+    bCanCancelRecovery = false;
+    ActiveComboComponent->OnDodgeCancel.Unbind();
     StopWeaponHitDetection();
     CloseTurnWindow();
     AnimInstance->Montage_JumpToSection(AttackNode.SectionName, ActiveMontage);
@@ -268,14 +269,27 @@ void UACT_GameplayAbility_Combo::HandleTransition(FGameplayEventData Payload)
     }
 
     bTransitionReached = true;
-    bCanMoveCancel = true;
+    bCanCancelRecovery = true;
 
     TryCommitBufferedInput();
 
-    if (IsActive() && !bEndingAbility && bCanMoveCancel)
+    if (!IsActive() || bEndingAbility || !bCanCancelRecovery || !ActiveComboComponent)
     {
-        TryCancelForMovement();
+        return;
     }
+
+    ActiveComboComponent->OnDodgeCancel.BindUObject(this, &UACT_GameplayAbility_Combo::CancelRecovery);
+    const FGameplayTag DodgeTag = ActiveComboComponent->HeldDodgeTag;
+    ActiveComboComponent->HeldDodgeTag = FGameplayTag();
+    if (DodgeTag.IsValid())
+    {
+        if (AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo()))
+        {
+            Avatar->TryActivateAbilityByTag(DodgeTag);
+        }
+    }
+
+    TryCancelForMovement();
 }
 
 void UACT_GameplayAbility_Combo::HandleWindowClose(FGameplayEventData Payload)
@@ -349,6 +363,8 @@ void UACT_GameplayAbility_Combo::EndAbility(const FGameplayAbilitySpecHandle Han
 
     if (ActiveComboComponent && bOwnsCombo)
     {
+        ActiveComboComponent->OnDodgeCancel.Unbind();
+        ActiveComboComponent->HeldDodgeTag = FGameplayTag();
         ActiveComboComponent->EndCombo();
     }
 
@@ -356,7 +372,7 @@ void UACT_GameplayAbility_Combo::EndAbility(const FGameplayAbilitySpecHandle Han
     ActiveMontage = nullptr;
     ActiveComboComponent = nullptr;
     bTransitionReached = false;
-    bCanMoveCancel = false;
+    bCanCancelRecovery = false;
 
     CloseTurnWindow();
 
@@ -420,7 +436,7 @@ void UACT_GameplayAbility_Combo::HandleMoveInput(FGameplayEventData Payload)
 
 void UACT_GameplayAbility_Combo::TryCancelForMovement()
 {
-    if (!IsActive() || bEndingAbility || !bCanMoveCancel)
+    if (!IsActive() || bEndingAbility || !bCanCancelRecovery)
     {
         return;
     }
@@ -432,12 +448,21 @@ void UACT_GameplayAbility_Combo::TryCancelForMovement()
         return;
     }
 
+    CancelRecovery();
+}
+
+void UACT_GameplayAbility_Combo::CancelRecovery()
+{
+    if (!IsActive() || bEndingAbility || !bCanCancelRecovery)
+    {
+        return;
+    }
+
+    bCanCancelRecovery = false;
     if (ActiveComboComponent && bOwnsCombo)
     {
         ActiveComboComponent->StartResumeWindow();
     }
-
-    bCanMoveCancel = false;
 
     EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, true);
 }

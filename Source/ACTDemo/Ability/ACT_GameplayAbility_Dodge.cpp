@@ -29,7 +29,7 @@ bool UACT_GameplayAbility_Dodge::CanActivateAbility(const FGameplayAbilitySpecHa
     }
 
     const UACT_ComboComponent* Combo = Avatar->FindComponentByClass<UACT_ComboComponent>();
-    return !Combo || !Combo->IsComboActive();
+    return !Combo || !Combo->IsComboActive() || Combo->OnDodgeCancel.IsBound();
 }
 
 void UACT_GameplayAbility_Dodge::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
@@ -76,6 +76,17 @@ void UACT_GameplayAbility_Dodge::ActivateAbility(const FGameplayAbilitySpecHandl
     {
         InterruptDodge();
         return;
+    }
+
+    // Keep the attack intact if the dodge montage or ability cost is unavailable.
+    if (UACT_ComboComponent* Combo = Avatar->FindComponentByClass<UACT_ComboComponent>())
+    {
+        FSimpleDelegate CancelAttack = Combo->OnDodgeCancel;
+        CancelAttack.ExecuteIfBound();
+        if (!IsActive() || bEndingDodge)
+        {
+            return;
+        }
     }
 
     Window->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Dodge::HandleWindow);

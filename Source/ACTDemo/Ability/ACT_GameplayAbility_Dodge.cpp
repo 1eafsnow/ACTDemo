@@ -35,6 +35,7 @@ bool UACT_GameplayAbility_Dodge::CanActivateAbility(const FGameplayAbilitySpecHa
 void UACT_GameplayAbility_Dodge::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
 {
     bEndingDodge = false;
+    bInRecovery = false;
     Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
     if (!IsActive())
     {
@@ -68,8 +69,10 @@ void UACT_GameplayAbility_Dodge::ActivateAbility(const FGameplayAbilitySpecHandl
     }
 
     UAbilityTask_WaitGameplayEvent* Window = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, FGameplayTag::RequestGameplayTag(TEXT("Event.Dodge.Invincible")), nullptr, false, false);
+    UAbilityTask_WaitGameplayEvent* Recovery = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, FGameplayTag::RequestGameplayTag(TEXT("Event.Dodge.Recovery.Open")), nullptr, true, true);
+    UAbilityTask_WaitGameplayEvent* Move = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, FGameplayTag::RequestGameplayTag(TEXT("Event.Move.Input")), nullptr, false, true);
     UAbilityTask_PlayMontageAndWait* Playback = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, Montage);
-    if (!Window || !Playback || !CommitAbility(Handle, ActorInfo, ActivationInfo))
+    if (!Window || !Recovery || !Move || !Playback || !CommitAbility(Handle, ActorInfo, ActivationInfo))
     {
         InterruptDodge();
         return;
@@ -77,6 +80,10 @@ void UACT_GameplayAbility_Dodge::ActivateAbility(const FGameplayAbilitySpecHandl
 
     Window->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Dodge::HandleWindow);
     Window->ReadyForActivation();
+    Recovery->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Dodge::HandleRecoveryInput);
+    Move->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Dodge::HandleRecoveryInput);
+    Recovery->ReadyForActivation();
+    Move->ReadyForActivation();
     Playback->OnCompleted.AddDynamic(this, &UACT_GameplayAbility_Dodge::CompleteDodge);
     Playback->OnInterrupted.AddDynamic(this, &UACT_GameplayAbility_Dodge::InterruptDodge);
     Playback->OnCancelled.AddDynamic(this, &UACT_GameplayAbility_Dodge::InterruptDodge);
@@ -95,6 +102,36 @@ void UACT_GameplayAbility_Dodge::HandleWindow(FGameplayEventData Payload)
     if (!bEndingDodge && IsActive())
     {
         SetInvincible(Payload.EventTag == FGameplayTag::RequestGameplayTag(TEXT("Event.Dodge.Invincible.Open")));
+    }
+}
+
+void UACT_GameplayAbility_Dodge::HandleRecoveryInput(FGameplayEventData Payload)
+{
+    if (bEndingDodge || !IsActive())
+    {
+        return;
+    }
+
+    if (!bInRecovery && Payload.EventTag == FGameplayTag::RequestGameplayTag(TEXT("Event.Dodge.Recovery.Open")))
+    {
+        bInRecovery = true;
+        // Release the configured actions, but keep rolling until one actually activates.
+        SetShouldBlockOtherAbilities(false);
+        ActionActivatedHandle = GetAbilitySystemComponentFromActorInfo()->AbilityActivatedCallbacks.AddUObject(this, &UACT_GameplayAbility_Dodge::HandleActionActivated);
+    }
+
+    const AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo());
+    if (bInRecovery && Avatar && Avatar->HasMoveIntent())
+    {
+        InterruptDodge();
+    }
+}
+
+void UACT_GameplayAbility_Dodge::HandleActionActivated(UGameplayAbility* Action)
+{
+    if (bInRecovery && Action && Action != this && Action->GetAssetTags().HasAny(BlockAbilitiesWithTag))
+    {
+        InterruptDodge();
     }
 }
 
@@ -143,6 +180,15 @@ void UACT_GameplayAbility_Dodge::EndAbility(const FGameplayAbilitySpecHandle Han
         return;
     }
     bEndingDodge = true;
+    bInRecovery = false;
+    if (ActionActivatedHandle.IsValid())
+    {
+        if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
+        {
+            ASC->AbilityActivatedCallbacks.Remove(ActionActivatedHandle);
+        }
+        ActionActivatedHandle.Reset();
+    }
     SetInvincible(false);
     Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }

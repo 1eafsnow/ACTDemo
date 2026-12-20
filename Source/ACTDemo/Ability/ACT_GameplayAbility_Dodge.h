@@ -40,6 +40,13 @@ private:
     UFUNCTION()
     void InterruptDodge();
 
+    UFUNCTION()
+    void HandleRecoveryInput(FGameplayEventData Payload);
+
+    void HandleActionActivated(UGameplayAbility* Action);
+    FDelegateHandle ActionActivatedHandle;
+    bool bInRecovery = false;
+
     void SetInvincible(bool bEnabled);
     bool bOwnsInvincibility = false;
     bool bEndingDodge = false;

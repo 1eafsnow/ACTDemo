@@ -24,6 +24,7 @@ protected:
 
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+    virtual void OnUnPossess() override;
     virtual void SetupInputComponent() override;
 
     // Asset tag used to find the granted light attack ability.
@@ -56,7 +57,13 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input", meta = (Categories = "Ability"))
     FGameplayTag DodgeAbilityTag;
 
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+    TObjectPtr<UInputAction> DefendAction;
+
 private:
+    void StartDefend();
+    void ReleaseDefend();
+    TWeakObjectPtr<class AACT_CharacterBase> DefenseInputOwner;
     void Dodge();
     void ReleaseDodge();
     void Move(const FInputActionValue& Value);

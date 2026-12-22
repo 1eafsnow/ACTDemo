@@ -10,6 +10,7 @@ class AACT_Weapon;
 class UACT_ComboData;
 class UAnimInstance;
 class UStaticMesh;
+class UAnimMontage;
 
 /**
  * Configuration shared by weapons of the same definition.
@@ -20,6 +21,23 @@ class ACTDEMO_API UACT_WeaponData : public UDataAsset
 	GENERATED_BODY()
 
 public:
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Defense")
+    bool bCanDefend = true;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Defense", meta = (ClampMin = "0", ClampMax = "180"))
+    float DefenseHalfAngle = 60.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Defense", meta = (ClampMin = "0", ClampMax = "1"))
+    float DamageReduction = 0.8f;
+
+    // Requires Start, Loop and End sections.
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Defense")
+    TObjectPtr<UAnimMontage> DefendMontage;
+
+    // Use a separate slot group for the overlay.
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Defense")
+    TObjectPtr<UAnimMontage> BlockReactMontage;
+
     // Actor class spawned when this weapon is equipped.
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon")
     TSubclassOf<AACT_Weapon> WeaponActorClass;

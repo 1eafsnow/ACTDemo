@@ -14,6 +14,7 @@
 #include "Weapon/ACT_EquipmentComponent.h"
 #include "Ability/ACT_AttributeSet.h"
 #include "Combat/ACT_HitReactionComponent.h"
+#include "Combat/ACT_DefenseComponent.h"
 
 // Sets default values
 AACT_CharacterBase::AACT_CharacterBase()
@@ -36,6 +37,7 @@ AACT_CharacterBase::AACT_CharacterBase()
     EquipmentComponent = CreateDefaultSubobject<UACT_EquipmentComponent>(TEXT("EquipmentComponent"));
 
     AttributeSet = CreateDefaultSubobject<UACT_AttributeSet>(TEXT("AttributeSet"));
+    DefenseComponent = CreateDefaultSubobject<UACT_DefenseComponent>(TEXT("DefenseComponent"));
     HitReactionComponent = CreateDefaultSubobject<UACT_HitReactionComponent>(TEXT("HitReactionComponent"));
 }
 
@@ -66,6 +68,10 @@ void AACT_CharacterBase::MoveInWorldDirection(FVector Direction, float Scale)
         return;
     }
 
+    if (DefenseComponent && AbilitySystemComponent && AbilitySystemComponent->HasMatchingGameplayTag(FGameplayTag::RequestGameplayTag(TEXT("State.Defending"))))
+    {
+        Scale *= DefenseComponent->MovementScale;
+    }
     AddMovementInput(Direction.GetSafeNormal2D(), Scale);
 }
 

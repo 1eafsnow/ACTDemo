@@ -1,28 +1,41 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Combat/ACT_HitInfo.h"
 #include "ACT_DefenseComponent.generated.h"
 
+class UACT_WeaponData;
 
-UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
+UENUM(BlueprintType)
+enum class EACT_DefenseResult : uint8
+{
+    None,
+    Blocked
+};
+
+USTRUCT(BlueprintType)
+struct FACT_DefenseResult
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Defense")
+    EACT_DefenseResult Result = EACT_DefenseResult::None;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Defense")
+    float FinalDamage = 0.0f;
+};
+
+UCLASS(ClassGroup = (Combat), meta = (BlueprintSpawnableComponent))
 class ACTDEMO_API UACT_DefenseComponent : public UActorComponent
 {
-	GENERATED_BODY()
+    GENERATED_BODY()
 
-public:	
-	// Sets default values for this component's properties
-	UACT_DefenseComponent();
+public:
+    UACT_DefenseComponent();
+    UACT_WeaponData* GetGuardWeapon() const;
+    FACT_DefenseResult EvaluateDefense(const FACT_HitInfo& Hit) const;
 
-protected:
-	// Called when the game starts
-	virtual void BeginPlay() override;
-
-public:	
-	// Called every frame
-	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
-
-		
+    UPROPERTY(EditDefaultsOnly, Category = "Defense", meta = (ClampMin = "0", ClampMax = "1"))
+    float MovementScale = 0.4f;
 };

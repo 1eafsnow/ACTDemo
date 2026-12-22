@@ -63,8 +63,9 @@ public:
     bool IsComboActive() const;
 
     // Bound only during the interruptible part of an attack.
-    FSimpleDelegate OnDodgeCancel;
+    FSimpleDelegate OnRecoveryCancel;
     FGameplayTag HeldDodgeTag;
+    bool bDefendHeld = false;
 
     UFUNCTION(BlueprintPure, Category = "Combo")
     bool IsInputWindowOpen() const;

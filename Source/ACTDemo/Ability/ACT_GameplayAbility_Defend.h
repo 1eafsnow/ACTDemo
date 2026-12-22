@@ -6,12 +6,41 @@
 #include "Abilities/GameplayAbility.h"
 #include "ACT_GameplayAbility_Defend.generated.h"
 
-/**
- * 
- */
+class UAnimMontage;
+
 UCLASS()
 class ACTDEMO_API UACT_GameplayAbility_Defend : public UGameplayAbility
 {
-	GENERATED_BODY()
-	
+    GENERATED_BODY()
+
+public:
+    UACT_GameplayAbility_Defend();
+
+protected:
+    virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
+    virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
+
+private:
+    UFUNCTION()
+    void ReleaseGuard(FGameplayEventData Payload);
+
+    UFUNCTION()
+    void ReactToBlock(FGameplayEventData Payload);
+
+    UFUNCTION()
+    void FinishGuard();
+
+    UFUNCTION()
+    void InterruptGuard();
+
+    void StopBlocking();
+
+    UPROPERTY(Transient)
+    TObjectPtr<UAnimMontage> GuardMontage;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UAnimMontage> FeedbackMontage;
+
+    bool bBlocking = false;
+    bool bEndingGuard = false;
 };

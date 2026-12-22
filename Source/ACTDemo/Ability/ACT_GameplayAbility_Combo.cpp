@@ -242,7 +242,7 @@ bool UACT_GameplayAbility_Combo::TransitionToAttack(const FACT_ComboNode& Attack
     }
 
     bCanCancelRecovery = false;
-    ActiveComboComponent->OnDodgeCancel.Unbind();
+    ActiveComboComponent->OnRecoveryCancel.Unbind();
     StopWeaponHitDetection();
     CloseTurnWindow();
     AnimInstance->Montage_JumpToSection(AttackNode.SectionName, ActiveMontage);
@@ -278,7 +278,7 @@ void UACT_GameplayAbility_Combo::HandleTransition(FGameplayEventData Payload)
         return;
     }
 
-    ActiveComboComponent->OnDodgeCancel.BindUObject(this, &UACT_GameplayAbility_Combo::CancelRecovery);
+    ActiveComboComponent->OnRecoveryCancel.BindUObject(this, &UACT_GameplayAbility_Combo::CancelRecovery);
     const FGameplayTag DodgeTag = ActiveComboComponent->HeldDodgeTag;
     ActiveComboComponent->HeldDodgeTag = FGameplayTag();
     if (DodgeTag.IsValid())
@@ -286,6 +286,14 @@ void UACT_GameplayAbility_Combo::HandleTransition(FGameplayEventData Payload)
         if (AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo()))
         {
             Avatar->TryActivateAbilityByTag(DodgeTag);
+        }
+    }
+
+    if (IsActive() && !bEndingAbility && ActiveComboComponent && ActiveComboComponent->bDefendHeld)
+    {
+        if (AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo()))
+        {
+            Avatar->TryActivateAbilityByTag(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend")));
         }
     }
 
@@ -363,8 +371,9 @@ void UACT_GameplayAbility_Combo::EndAbility(const FGameplayAbilitySpecHandle Han
 
     if (ActiveComboComponent && bOwnsCombo)
     {
-        ActiveComboComponent->OnDodgeCancel.Unbind();
+        ActiveComboComponent->OnRecoveryCancel.Unbind();
         ActiveComboComponent->HeldDodgeTag = FGameplayTag();
+        ActiveComboComponent->bDefendHeld = false;
         ActiveComboComponent->EndCombo();
     }
 

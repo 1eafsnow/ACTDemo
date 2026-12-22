@@ -45,6 +45,8 @@ public:
 	// Sets default values for this character's properties
 	AACT_CharacterBase();
 
+    void SetDefenseMovement(bool bEnabled);
+
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	UACT_AttackComponent* GetAttackComponent() const { return AttackComponent; }
 
@@ -144,6 +146,8 @@ private:
 	TWeakObjectPtr<AActor> LockTarget;
 	bool bHadLockTarget = false;
 	bool bPreviousOrientRotationToMovement = true;
+    bool bDefenseMovement = false;
+    float SavedWalkSpeed = 0.0f;
 
 	FVector MoveIntent = FVector::ZeroVector;
 };

@@ -36,7 +36,10 @@ private:
     void StopBlocking();
 
     UPROPERTY(Transient)
-    TObjectPtr<UAnimMontage> GuardMontage;
+    TObjectPtr<UAnimMontage> StartMontage;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UAnimMontage> EndMontage;
 
     UPROPERTY(Transient)
     TObjectPtr<UAnimMontage> FeedbackMontage;

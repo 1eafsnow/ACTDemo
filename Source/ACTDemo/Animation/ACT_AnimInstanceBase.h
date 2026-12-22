@@ -6,6 +6,8 @@
 #include "Animation/AnimInstance.h"
 #include "ACT_AnimInstanceBase.generated.h"
 
+class UPoseSearchDatabase;
+
 /**
  * Common animation data for player and enemy characters.
  */
@@ -18,6 +20,12 @@ public:
     virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 
 protected:
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation|Defense")
+    bool bIsDefending = false;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation|Defense")
+    TObjectPtr<UPoseSearchDatabase> DefenseDatabase;
+
     // Horizontal movement speed in centimeters per second.
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation|Movement")
     float GroundSpeed = 0.0f;

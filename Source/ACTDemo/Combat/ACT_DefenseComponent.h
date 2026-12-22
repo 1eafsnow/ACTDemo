@@ -36,6 +36,6 @@ public:
     UACT_WeaponData* GetGuardWeapon() const;
     FACT_DefenseResult EvaluateDefense(const FACT_HitInfo& Hit) const;
 
-    UPROPERTY(EditDefaultsOnly, Category = "Defense", meta = (ClampMin = "0", ClampMax = "1"))
-    float MovementScale = 0.4f;
+    UPROPERTY(EditDefaultsOnly, Category = "Defense", meta = (ClampMin = "0", Units = "cm/s"))
+    float DefenseMoveSpeed = 150.0f;
 };

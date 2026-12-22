@@ -6,9 +6,10 @@
 #include "Animation/AnimMontage.h"
 #include "Combat/ACT_DefenseComponent.h"
 #include "Combo/ACT_ComboComponent.h"
-#include "GameFramework/Character.h"
+#include "Character/ACT_CharacterBase.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Weapon/ACT_WeaponData.h"
+#include "PoseSearch/PoseSearchDatabase.h"
 
 UACT_GameplayAbility_Defend::UACT_GameplayAbility_Defend()
 {
@@ -28,7 +29,7 @@ void UACT_GameplayAbility_Defend::ActivateAbility(const FGameplayAbilitySpecHand
         return;
     }
 
-    ACharacter* Avatar = Cast<ACharacter>(ActorInfo->AvatarActor.Get());
+    AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(ActorInfo->AvatarActor.Get());
     UACT_DefenseComponent* Defense = Avatar ? Avatar->FindComponentByClass<UACT_DefenseComponent>() : nullptr;
     UACT_WeaponData* Data = Defense ? Defense->GetGuardWeapon() : nullptr;
     UACT_ComboComponent* Combo = Avatar ? Avatar->FindComponentByClass<UACT_ComboComponent>() : nullptr;
@@ -38,19 +39,17 @@ void UACT_GameplayAbility_Defend::ActivateAbility(const FGameplayAbilitySpecHand
         return;
     }
 
-    GuardMontage = Data->DefendMontage;
+    StartMontage = Data->DefendStartMontage;
+    EndMontage = Data->DefendEndMontage;
     FeedbackMontage = Data->BlockReactMontage;
-    if (!GuardMontage || GuardMontage->GetSectionIndex(TEXT("Start")) == INDEX_NONE || GuardMontage->GetSectionIndex(TEXT("Loop")) == INDEX_NONE || GuardMontage->GetSectionIndex(TEXT("End")) == INDEX_NONE)
+    if (!Data->DefenseDatabase)
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s needs a defense montage with Start, Loop and End sections."), *GetNameSafe(Data));
-        InterruptGuard();
-        return;
+        UE_LOG(LogTemp, Warning, TEXT("%s has no defense database. Using normal locomotion."), *GetNameSafe(Data));
     }
 
     UAbilityTask_WaitGameplayEvent* Release = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, FGameplayTag::RequestGameplayTag(TEXT("Event.Defend.Release")), nullptr, true, true);
     UAbilityTask_WaitGameplayEvent* Block = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, FGameplayTag::RequestGameplayTag(TEXT("Event.Block.React")), nullptr, false, true);
-    UAbilityTask_PlayMontageAndWait* Playback = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, GuardMontage, 1.0f, TEXT("Start"), true);
-    if (!Release || !Block || !Playback || !CommitAbility(Handle, ActorInfo, ActivationInfo))
+    if (!Release || !Block || !CommitAbility(Handle, ActorInfo, ActivationInfo))
     {
         InterruptGuard();
         return;
@@ -71,24 +70,12 @@ void UACT_GameplayAbility_Defend::ActivateAbility(const FGameplayAbilitySpecHand
     Block->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Defend::ReactToBlock);
     Release->ReadyForActivation();
     Block->ReadyForActivation();
-    Playback->OnCompleted.AddDynamic(this, &UACT_GameplayAbility_Defend::FinishGuard);
-    Playback->OnInterrupted.AddDynamic(this, &UACT_GameplayAbility_Defend::InterruptGuard);
-    Playback->OnCancelled.AddDynamic(this, &UACT_GameplayAbility_Defend::InterruptGuard);
-    Playback->ReadyForActivation();
-    if (!IsActive() || bEndingGuard)
+    // Holding guard is independent of the optional entry animation.
+    Avatar->SetDefenseMovement(true);
+    if (UAnimInstance* Anim = ActorInfo->GetAnimInstance(); Anim && StartMontage)
     {
-        return;
+        Anim->Montage_Play(StartMontage, 1.0f, EMontagePlayReturnType::MontageLength, 0.0f, false);
     }
-
-    UAnimInstance* Anim = ActorInfo->GetAnimInstance();
-    if (!Anim || !Anim->Montage_IsPlaying(GuardMontage))
-    {
-        InterruptGuard();
-        return;
-    }
-    Anim->Montage_SetNextSection(TEXT("Start"), TEXT("Loop"), GuardMontage);
-    Anim->Montage_SetNextSection(TEXT("Loop"), TEXT("Loop"), GuardMontage);
-    Anim->Montage_SetNextSection(TEXT("End"), NAME_None, GuardMontage);
     bBlocking = true;
     ActorInfo->AbilitySystemComponent->AddLooseGameplayTag(FGameplayTag::RequestGameplayTag(TEXT("State.Blocking")));
 }
@@ -100,24 +87,31 @@ void UACT_GameplayAbility_Defend::ReleaseGuard(FGameplayEventData Payload)
         return;
     }
     StopBlocking();
-    UAnimInstance* Anim = CurrentActorInfo->GetAnimInstance();
-    if (Anim && Anim->Montage_IsPlaying(GuardMontage))
-    {
-        Anim->Montage_JumpToSection(TEXT("End"), GuardMontage);
-    }
-    else
+    if (!EndMontage)
     {
         FinishGuard();
+        return;
     }
+
+    UAbilityTask_PlayMontageAndWait* ExitTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, EndMontage);
+    if (!ExitTask)
+    {
+        FinishGuard();
+        return;
+    }
+    ExitTask->OnCompleted.AddDynamic(this, &UACT_GameplayAbility_Defend::FinishGuard);
+    ExitTask->OnCancelled.AddDynamic(this, &UACT_GameplayAbility_Defend::InterruptGuard);
+    ExitTask->OnInterrupted.AddDynamic(this, &UACT_GameplayAbility_Defend::InterruptGuard);
+    ExitTask->ReadyForActivation();
 }
 
 void UACT_GameplayAbility_Defend::ReactToBlock(FGameplayEventData Payload)
 {
-    if (!bBlocking || !FeedbackMontage || !GuardMontage)
+    if (!bBlocking || !FeedbackMontage)
     {
         return;
     }
-    if (FeedbackMontage->GetGroupName() == GuardMontage->GetGroupName())
+    if (StartMontage && FeedbackMontage->GetGroupName() == StartMontage->GetGroupName())
     {
         UE_LOG(LogTemp, Warning, TEXT("Block feedback requires a separate montage slot group."));
         return;
@@ -140,7 +134,11 @@ void UACT_GameplayAbility_Defend::StopBlocking()
         ASC->RemoveLooseGameplayTag(FGameplayTag::RequestGameplayTag(TEXT("State.Blocking")));
     }
     UAnimInstance* Anim = CurrentActorInfo->GetAnimInstance();
-    if (Anim && FeedbackMontage && FeedbackMontage != GuardMontage && Anim->Montage_IsPlaying(FeedbackMontage))
+    if (Anim && StartMontage && Anim->Montage_IsActive(StartMontage))
+    {
+        Anim->Montage_Stop(0.08f, StartMontage);
+    }
+    if (Anim && FeedbackMontage && Anim->Montage_IsPlaying(FeedbackMontage))
     {
         Anim->Montage_Stop(0.05f, FeedbackMontage);
     }
@@ -170,7 +168,12 @@ void UACT_GameplayAbility_Defend::EndAbility(const FGameplayAbilitySpecHandle Ha
     }
     bEndingGuard = true;
     StopBlocking();
-    GuardMontage = nullptr;
+    if (AACT_CharacterBase* Avatar = ActorInfo ? Cast<AACT_CharacterBase>(ActorInfo->AvatarActor.Get()) : nullptr)
+    {
+        Avatar->SetDefenseMovement(false);
+    }
+    StartMontage = nullptr;
+    EndMontage = nullptr;
     FeedbackMontage = nullptr;
     Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }

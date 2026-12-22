@@ -19,7 +19,8 @@ public class ACTDemo : ModuleRules
 			"EnhancedInput",
             "GameplayAbilities",
             "GameplayTags",
-			"GameplayTasks"
+			"GameplayTasks",
+            "PoseSearch"
         });
 
 		PrivateDependencyModuleNames.AddRange(new string[] {  });

@@ -11,6 +11,7 @@ class UACT_ComboData;
 class UAnimInstance;
 class UStaticMesh;
 class UAnimMontage;
+class UPoseSearchDatabase;
 
 /**
  * Configuration shared by weapons of the same definition.
@@ -30,9 +31,16 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Defense", meta = (ClampMin = "0", ClampMax = "1"))
     float DamageReduction = 0.8f;
 
-    // Requires Start, Loop and End sections.
+    // The AnimGraph searches this database while guarding.
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Defense")
-    TObjectPtr<UAnimMontage> DefendMontage;
+    TObjectPtr<UPoseSearchDatabase> DefenseDatabase;
+
+    // Optional one-shot transitions. Neither montage should loop.
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Defense")
+    TObjectPtr<UAnimMontage> DefendStartMontage;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Defense")
+    TObjectPtr<UAnimMontage> DefendEndMontage;
 
     // Use a separate slot group for the overlay.
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Defense")

@@ -59,11 +59,6 @@ void AACT_CharacterBase::Tick(float DeltaTime)
     {
         UpdateTargetLock(DeltaTime);
     }
-    else if (bDefenseMovement && Controller && IsPlayerControlled())
-    {
-        const FRotator Facing(0.0f, Controller->GetControlRotation().Yaw, 0.0f);
-        SetActorRotation(FMath::RInterpTo(GetActorRotation(), Facing, DeltaTime, 12.0f));
-    }
 }
 
 void AACT_CharacterBase::MoveInWorldDirection(FVector Direction, float Scale)
@@ -153,10 +148,7 @@ void AACT_CharacterBase::ToggleTargetLock()
     LockTarget = NewTarget;
     bHadLockTarget = true;
 
-    if (!bDefenseMovement)
-    {
-        bPreviousOrientRotationToMovement = GetCharacterMovement()->bOrientRotationToMovement;
-    }
+    bPreviousOrientRotationToMovement = GetCharacterMovement()->bOrientRotationToMovement;
     GetCharacterMovement()->bOrientRotationToMovement = false;
 
     SetActorTickEnabled(true);
@@ -167,11 +159,8 @@ void AACT_CharacterBase::UnlockTarget()
     LockTarget.Reset();
     bHadLockTarget = false;
 
-    if (!bDefenseMovement)
-    {
-        GetCharacterMovement()->bOrientRotationToMovement = bPreviousOrientRotationToMovement;
-    }
-    SetActorTickEnabled(bDefenseMovement);
+    GetCharacterMovement()->bOrientRotationToMovement = bPreviousOrientRotationToMovement;
+    SetActorTickEnabled(false);
 }
 
 bool AACT_CharacterBase::IsTargetLocked() const
@@ -294,25 +283,14 @@ void AACT_CharacterBase::SetDefenseMovement(bool bEnabled)
         return;
     }
 
-    // Lock-on and guard share the original rotation policy until both have ended.
     bDefenseMovement = bEnabled;
     if (bEnabled)
     {
         SavedWalkSpeed = Movement->MaxWalkSpeed;
         Movement->MaxWalkSpeed = FMath::Min(SavedWalkSpeed, DefenseComponent->DefenseMoveSpeed);
-        if (!bHadLockTarget)
-        {
-            bPreviousOrientRotationToMovement = Movement->bOrientRotationToMovement;
-        }
-        Movement->bOrientRotationToMovement = false;
     }
     else
     {
         Movement->MaxWalkSpeed = SavedWalkSpeed;
-        if (!bHadLockTarget)
-        {
-            Movement->bOrientRotationToMovement = bPreviousOrientRotationToMovement;
-        }
     }
-    SetActorTickEnabled(bDefenseMovement || bHadLockTarget);
 }

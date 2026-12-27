@@ -14,6 +14,7 @@
 #include "Weapon/ACT_EquipmentComponent.h"
 #include "Ability/ACT_AttributeSet.h"
 #include "Combat/ACT_HitReactionComponent.h"
+#include "Combat/ACT_DefenseComponent.h"
 
 // Sets default values
 AACT_CharacterBase::AACT_CharacterBase()
@@ -36,6 +37,7 @@ AACT_CharacterBase::AACT_CharacterBase()
     EquipmentComponent = CreateDefaultSubobject<UACT_EquipmentComponent>(TEXT("EquipmentComponent"));
 
     AttributeSet = CreateDefaultSubobject<UACT_AttributeSet>(TEXT("AttributeSet"));
+    DefenseComponent = CreateDefaultSubobject<UACT_DefenseComponent>(TEXT("DefenseComponent"));
     HitReactionComponent = CreateDefaultSubobject<UACT_HitReactionComponent>(TEXT("HitReactionComponent"));
 }
 
@@ -158,7 +160,6 @@ void AACT_CharacterBase::UnlockTarget()
     bHadLockTarget = false;
 
     GetCharacterMovement()->bOrientRotationToMovement = bPreviousOrientRotationToMovement;
-
     SetActorTickEnabled(false);
 }
 
@@ -272,4 +273,24 @@ bool AACT_CharacterBase::HasMoveIntent() const
 UACT_EquipmentComponent* AACT_CharacterBase::GetEquipmentComponent() const
 {
     return EquipmentComponent;
+}
+
+void AACT_CharacterBase::SetDefenseMovement(bool bEnabled)
+{
+    UCharacterMovementComponent* Movement = GetCharacterMovement();
+    if (!Movement || !DefenseComponent || bDefenseMovement == bEnabled)
+    {
+        return;
+    }
+
+    bDefenseMovement = bEnabled;
+    if (bEnabled)
+    {
+        SavedWalkSpeed = Movement->MaxWalkSpeed;
+        Movement->MaxWalkSpeed = FMath::Min(SavedWalkSpeed, DefenseComponent->DefenseMoveSpeed);
+    }
+    else
+    {
+        Movement->MaxWalkSpeed = SavedWalkSpeed;
+    }
 }

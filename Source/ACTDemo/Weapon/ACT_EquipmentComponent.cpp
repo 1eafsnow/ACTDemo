@@ -4,6 +4,8 @@
 #include "ACT_Weapon.h"
 #include "ACT_WeaponData.h"
 #include "Animation/AnimInstance.h"
+#include "AbilitySystemBlueprintLibrary.h"
+#include "AbilitySystemComponent.h"
 #include "Combo/ACT_ComboComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
@@ -35,6 +37,12 @@ bool UACT_EquipmentComponent::EquipWeapon(UACT_WeaponData* Data)
     ACharacter* OwnerCharacter = Cast<ACharacter>(GetOwner());
 
     if (!OwnerCharacter || !OwnerCharacter->GetMesh() || !GetWorld() || !IsValid(Data))
+    {
+        return false;
+    }
+
+    const UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwner());
+    if (ASC && ASC->HasMatchingGameplayTag(FGameplayTag::RequestGameplayTag(TEXT("State.Defending"))))
     {
         return false;
     }
@@ -105,6 +113,12 @@ bool UACT_EquipmentComponent::EquipWeapon(UACT_WeaponData* Data)
 
 bool UACT_EquipmentComponent::UnequipWeapon()
 {
+    const UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwner());
+    if (ASC && ASC->HasMatchingGameplayTag(FGameplayTag::RequestGameplayTag(TEXT("State.Defending"))))
+    {
+        return false;
+    }
+
     if (IsComboActive())
     {
         UE_LOG(LogTemp, Warning, TEXT("Cannot unequip a weapon during an active combo."));

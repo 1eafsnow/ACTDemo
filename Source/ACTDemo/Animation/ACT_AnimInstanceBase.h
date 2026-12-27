@@ -4,7 +4,10 @@
 
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
+#include "Animation/AnimNodeReference.h"
 #include "ACT_AnimInstanceBase.generated.h"
+
+class UPoseSearchDatabase;
 
 /**
  * Common animation data for player and enemy characters.
@@ -17,7 +20,20 @@ class ACTDEMO_API UACT_AnimInstanceBase : public UAnimInstance
 public:
     virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 
+    // Call from the locomotion Motion Matching node's On Update function.
+    UFUNCTION(BlueprintCallable, Category = "Animation|Defense", meta = (BlueprintThreadSafe))
+    bool UpdateDefenseLocomotion(const FAnimNodeReference& Node);
+
 protected:
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation|Defense")
+    bool bUseDefenseLocomotion = false;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation|Defense")
+    bool bIsDefending = false;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation|Defense")
+    TObjectPtr<UPoseSearchDatabase> DefenseDatabase;
+
     // Horizontal movement speed in centimeters per second.
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation|Movement")
     float GroundSpeed = 0.0f;

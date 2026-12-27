@@ -1,4 +1,5 @@
 #include "Combat/ACT_HitReactionComponent.h"
+#include "Combat/ACT_DefenseComponent.h"
 #include "Ability/ACT_AttributeSet.h"
 #include "Ability/ACT_GameplayEffect_Damage.h"
 #include "Weapon/ACT_Weapon.h"
@@ -35,27 +36,42 @@ bool UACT_HitReactionComponent::ReceiveHit(const FACT_HitInfo& HitInfo)
     FGameplayEffectContextHandle Context = SourceASC->MakeEffectContext();
     Context.AddSourceObject(HitInfo.Weapon);
     Context.AddHitResult(HitInfo.HitResult);
-    FGameplayEffectSpecHandle Spec = SourceASC->MakeOutgoingSpec(UACT_GameplayEffect_Damage::StaticClass(), 1.0f, Context);
-    if (!Spec.IsValid())
+    const UACT_DefenseComponent* Defense = Target->FindComponentByClass<UACT_DefenseComponent>();
+    FACT_DefenseResult Outcome;
+    Outcome.FinalDamage = HitInfo.Damage;
+    if (Defense)
     {
-        return false;
+        Outcome = Defense->EvaluateDefense(HitInfo);
     }
 
-    Spec.Data->SetSetByCallerMagnitude(FGameplayTag::RequestGameplayTag(TEXT("Data.Damage")), -HitInfo.Damage);
-    const float PreviousHealth = TargetASC->GetNumericAttribute(UACT_AttributeSet::GetHealthAttribute());
-    SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data.Get(), TargetASC);
-    if (TargetASC->GetNumericAttribute(UACT_AttributeSet::GetHealthAttribute()) >= PreviousHealth)
+    const bool bBlocked = Outcome.Result == EACT_DefenseResult::Blocked;
+    if (Outcome.FinalDamage > 0.0f)
     {
-        return false;
+        FGameplayEffectSpecHandle Spec = SourceASC->MakeOutgoingSpec(UACT_GameplayEffect_Damage::StaticClass(), 1.0f, Context);
+        if (!Spec.IsValid())
+        {
+            return false;
+        }
+
+        Spec.Data->SetSetByCallerMagnitude(FGameplayTag::RequestGameplayTag(TEXT("Data.Damage")), -Outcome.FinalDamage);
+        const float PreviousHealth = TargetASC->GetNumericAttribute(UACT_AttributeSet::GetHealthAttribute());
+        SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data.Get(), TargetASC);
+        if (TargetASC->GetNumericAttribute(UACT_AttributeSet::GetHealthAttribute()) >= PreviousHealth)
+        {
+            return false;
+        }
     }
 
-    OnHitReceived.Broadcast(HitInfo);
+    // A fully blocked hit still consumes this weapon's hit window for the defender.
+    FACT_HitInfo AppliedHit = HitInfo;
+    AppliedHit.Damage = Outcome.FinalDamage;
+    OnHitReceived.Broadcast(AppliedHit);
     FGameplayEventData EventData;
-    EventData.EventTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Hit.React"));
+    EventData.EventTag = FGameplayTag::RequestGameplayTag(bBlocked ? TEXT("Event.Block.React") : TEXT("Event.Hit.React"));
     EventData.Instigator = HitInfo.Attacker;
     EventData.Target = Target;
     EventData.OptionalObject = HitInfo.Weapon;
-    EventData.EventMagnitude = HitInfo.Damage;
+    EventData.EventMagnitude = Outcome.FinalDamage;
     EventData.ContextHandle = Context;
     UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(Target, EventData.EventTag, EventData);
     return true;

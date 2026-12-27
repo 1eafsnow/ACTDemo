@@ -4,8 +4,10 @@
 #include "Controller/ACT_PlayerController.h"
 #include "Character/ACT_CharacterBase.h"
 #include "Combat/ACT_AttackComponent.h"
+#include "Combat/ACT_DefenseComponent.h"
 #include "Combo/ACT_ComboComponent.h"
 #include "EnhancedInputComponent.h"
+#include "AbilitySystemBlueprintLibrary.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "InputActionValue.h"
@@ -73,6 +75,13 @@ void AACT_PlayerController::SetupInputComponent()
     if (LightAttackAction)
     {
         EnhancedInput->BindAction(LightAttackAction, ETriggerEvent::Triggered, this, &AACT_PlayerController::LightAttack);
+    }
+
+    if (DefendAction)
+    {
+        EnhancedInput->BindAction(DefendAction, ETriggerEvent::Started, this, &AACT_PlayerController::StartDefend);
+        EnhancedInput->BindAction(DefendAction, ETriggerEvent::Completed, this, &AACT_PlayerController::ReleaseDefend);
+        EnhancedInput->BindAction(DefendAction, ETriggerEvent::Canceled, this, &AACT_PlayerController::ReleaseDefend);
     }
 
     if (DodgeAction)
@@ -165,7 +174,7 @@ void AACT_PlayerController::Dodge()
         const FGameplayTag Tag = DodgeAbilityTag.IsValid() ? DodgeAbilityTag : FGameplayTag::RequestGameplayTag(TEXT("Ability.Dodge"));
         if (UACT_ComboComponent* Combo = ControlledCharacter->FindComponentByClass<UACT_ComboComponent>())
         {
-            if (Combo->IsComboActive() && !Combo->OnDodgeCancel.IsBound())
+            if (Combo->IsComboActive() && !Combo->OnRecoveryCancel.IsBound())
             {
                 Combo->HeldDodgeTag = Tag;
                 return;
@@ -184,4 +193,46 @@ void AACT_PlayerController::ReleaseDodge()
             Combo->HeldDodgeTag = FGameplayTag();
         }
     }
+}
+
+void AACT_PlayerController::StartDefend()
+{
+    AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetPawn());
+    if (!Avatar)
+    {
+        return;
+    }
+
+    DefenseInputOwner = Avatar;
+    if (UACT_DefenseComponent* Defense = Avatar->FindComponentByClass<UACT_DefenseComponent>())
+    {
+        Defense->bDefendHeld = true;
+    }
+    UACT_ComboComponent* Combo = Avatar->FindComponentByClass<UACT_ComboComponent>();
+    if (Combo && Combo->IsComboActive() && !Combo->OnRecoveryCancel.IsBound())
+    {
+        return;
+    }
+    Avatar->TryActivateAbilityByTag(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend")));
+}
+
+void AACT_PlayerController::ReleaseDefend()
+{
+    if (AACT_CharacterBase* Avatar = DefenseInputOwner.Get())
+    {
+        DefenseInputOwner.Reset();
+        if (UACT_DefenseComponent* Defense = Avatar->FindComponentByClass<UACT_DefenseComponent>())
+        {
+            Defense->bDefendHeld = false;
+        }
+        FGameplayEventData Payload;
+        Payload.EventTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Defend.Release"));
+        UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(Avatar, Payload.EventTag, Payload);
+    }
+}
+
+void AACT_PlayerController::OnUnPossess()
+{
+    ReleaseDefend();
+    Super::OnUnPossess();
 }

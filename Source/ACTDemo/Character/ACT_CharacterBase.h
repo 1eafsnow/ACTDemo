@@ -15,6 +15,7 @@ class UACT_ComboComponent;
 class UACT_EquipmentComponent;
 class UACT_AttributeSet;
 class UACT_HitReactionComponent;
+class UACT_DefenseComponent;
 
 /**
  * Common base class for player and enemy characters.
@@ -25,6 +26,9 @@ class ACTDEMO_API AACT_CharacterBase : public ACharacter, public IAbilitySystemI
 	GENERATED_BODY()
 
 protected:
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+    TObjectPtr<UACT_DefenseComponent> DefenseComponent;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	TObjectPtr<UACT_AttackComponent> AttackComponent;
 
@@ -40,6 +44,8 @@ protected:
 public:
 	// Sets default values for this character's properties
 	AACT_CharacterBase();
+
+    void SetDefenseMovement(bool bEnabled);
 
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	UACT_AttackComponent* GetAttackComponent() const { return AttackComponent; }
@@ -140,6 +146,8 @@ private:
 	TWeakObjectPtr<AActor> LockTarget;
 	bool bHadLockTarget = false;
 	bool bPreviousOrientRotationToMovement = true;
+    bool bDefenseMovement = false;
+    float SavedWalkSpeed = 0.0f;
 
 	FVector MoveIntent = FVector::ZeroVector;
 };

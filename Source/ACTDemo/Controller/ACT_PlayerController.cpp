@@ -211,7 +211,6 @@ void AACT_PlayerController::StartDefend()
     UACT_ComboComponent* Combo = Avatar->FindComponentByClass<UACT_ComboComponent>();
     if (Combo && Combo->IsComboActive() && !Combo->OnRecoveryCancel.IsBound())
     {
-        Combo->bDefendHeld = true;
         return;
     }
     Avatar->TryActivateAbilityByTag(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend")));
@@ -225,10 +224,6 @@ void AACT_PlayerController::ReleaseDefend()
         if (UACT_DefenseComponent* Defense = Avatar->FindComponentByClass<UACT_DefenseComponent>())
         {
             Defense->bDefendHeld = false;
-        }
-        if (UACT_ComboComponent* Combo = Avatar->FindComponentByClass<UACT_ComboComponent>())
-        {
-            Combo->bDefendHeld = false;
         }
         FGameplayEventData Payload;
         Payload.EventTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Defend.Release"));

@@ -12,9 +12,19 @@
 #include "GameFramework/Actor.h"
 #include "Character/ACT_CharacterBase.h"
 #include "Combat/ACT_AttackComponent.h"
+#include "Combat/ACT_DefenseComponent.h"
 #include "Weapon/ACT_EquipmentComponent.h"
 #include "Weapon/ACT_Weapon.h"
 #include "Debug/ACT_Debug.h"
+
+static void TryResumeHeldDefense(AACT_CharacterBase* Avatar)
+{
+    const UACT_DefenseComponent* Defense = IsValid(Avatar) ? Avatar->FindComponentByClass<UACT_DefenseComponent>() : nullptr;
+    if (Defense && Defense->bDefendHeld)
+    {
+        Avatar->TryActivateAbilityByTag(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend")));
+    }
+}
 
 UACT_GameplayAbility_Combo::UACT_GameplayAbility_Combo()
 {
@@ -298,12 +308,9 @@ void UACT_GameplayAbility_Combo::HandleTransition(FGameplayEventData Payload)
         }
     }
 
-    if (IsActive() && !bEndingAbility && ActiveComboComponent && ActiveComboComponent->bDefendHeld)
+    if (IsActive() && !bEndingAbility && ActiveComboComponent)
     {
-        if (AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo()))
-        {
-            Avatar->TryActivateAbilityByTag(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend")));
-        }
+        TryResumeHeldDefense(Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo()));
     }
 
     TryCancelForMovement();
@@ -356,7 +363,9 @@ void UACT_GameplayAbility_Combo::HandleMontageCompleted()
 {
     if (!bEndingAbility)
     {
+        TWeakObjectPtr<AACT_CharacterBase> Avatar = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo());
         EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
+        TryResumeHeldDefense(Avatar.Get());
     }
 }
 
@@ -382,7 +391,6 @@ void UACT_GameplayAbility_Combo::EndAbility(const FGameplayAbilitySpecHandle Han
     {
         ActiveComboComponent->OnRecoveryCancel.Unbind();
         ActiveComboComponent->HeldDodgeTag = FGameplayTag();
-        ActiveComboComponent->bDefendHeld = false;
         ActiveComboComponent->EndCombo();
     }
 

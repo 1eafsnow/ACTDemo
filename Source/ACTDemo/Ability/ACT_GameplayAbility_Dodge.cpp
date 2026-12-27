@@ -5,6 +5,7 @@
 #include "Animation/AnimMontage.h"
 #include "Character/ACT_CharacterBase.h"
 #include "Combo/ACT_ComboComponent.h"
+#include "Combat/ACT_DefenseComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
 UACT_GameplayAbility_Dodge::UACT_GameplayAbility_Dodge()
@@ -12,6 +13,7 @@ UACT_GameplayAbility_Dodge::UACT_GameplayAbility_Dodge()
     InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
     SetAssetTags(FGameplayTagContainer(FGameplayTag::RequestGameplayTag(TEXT("Ability.Dodge"))));
     ActivationOwnedTags.AddTag(FGameplayTag::RequestGameplayTag(TEXT("State.Dodging")));
+    BlockAbilitiesWithTag.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend")));
     BlockAbilitiesWithTag.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Ability.Attack.Combo")));
 }
 
@@ -126,15 +128,26 @@ void UACT_GameplayAbility_Dodge::HandleRecoveryInput(FGameplayEventData Payload)
         return;
     }
 
+    AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo());
     if (!bInRecovery && Payload.EventTag == FGameplayTag::RequestGameplayTag(TEXT("Event.Dodge.Recovery")))
     {
         bInRecovery = true;
         // Release the configured actions, but keep rolling until one actually activates.
         SetShouldBlockOtherAbilities(false);
         ActionActivatedHandle = GetAbilitySystemComponentFromActorInfo()->AbilityActivatedCallbacks.AddUObject(this, &UACT_GameplayAbility_Dodge::HandleActionActivated);
+
+        // Give held defense priority over movement on the first recovery frame.
+        const UACT_DefenseComponent* Defense = Avatar ? Avatar->FindComponentByClass<UACT_DefenseComponent>() : nullptr;
+        if (Defense && Defense->bDefendHeld)
+        {
+            Avatar->TryActivateAbilityByTag(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend")));
+            if (bEndingDodge || !IsActive())
+            {
+                return;
+            }
+        }
     }
 
-    const AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo());
     if (bInRecovery && Avatar && Avatar->HasMoveIntent())
     {
         InterruptDodge();

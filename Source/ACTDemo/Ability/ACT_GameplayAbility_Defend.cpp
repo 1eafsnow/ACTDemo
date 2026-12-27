@@ -16,8 +16,25 @@ UACT_GameplayAbility_Defend::UACT_GameplayAbility_Defend()
     InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
     SetAssetTags(FGameplayTagContainer(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend"))));
     ActivationOwnedTags.AddTag(FGameplayTag::RequestGameplayTag(TEXT("State.Defending")));
-    ActivationBlockedTags.AddTag(FGameplayTag::RequestGameplayTag(TEXT("State.Dodging")));
     BlockAbilitiesWithTag.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Ability.Attack.Combo")));
+}
+
+bool UACT_GameplayAbility_Defend::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags, const FGameplayTagContainer* TargetTags, FGameplayTagContainer* OptionalRelevantTags) const
+{
+    if (!Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags))
+    {
+        return false;
+    }
+
+    const AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(ActorInfo->AvatarActor.Get());
+    const UACT_DefenseComponent* Defense = Avatar ? Avatar->FindComponentByClass<UACT_DefenseComponent>() : nullptr;
+    if (!Defense || !Defense->GetGuardWeapon() || !Avatar->GetCharacterMovement()->IsMovingOnGround())
+    {
+        return false;
+    }
+
+    const UACT_ComboComponent* Combo = Avatar->FindComponentByClass<UACT_ComboComponent>();
+    return !Combo || !Combo->IsComboActive() || Combo->OnRecoveryCancel.IsBound();
 }
 
 void UACT_GameplayAbility_Defend::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)

@@ -4,6 +4,7 @@
 #include "Controller/ACT_PlayerController.h"
 #include "Character/ACT_CharacterBase.h"
 #include "Combat/ACT_AttackComponent.h"
+#include "Combat/ACT_DefenseComponent.h"
 #include "Combo/ACT_ComboComponent.h"
 #include "EnhancedInputComponent.h"
 #include "AbilitySystemBlueprintLibrary.h"
@@ -203,6 +204,10 @@ void AACT_PlayerController::StartDefend()
     }
 
     DefenseInputOwner = Avatar;
+    if (UACT_DefenseComponent* Defense = Avatar->FindComponentByClass<UACT_DefenseComponent>())
+    {
+        Defense->bDefendHeld = true;
+    }
     UACT_ComboComponent* Combo = Avatar->FindComponentByClass<UACT_ComboComponent>();
     if (Combo && Combo->IsComboActive() && !Combo->OnRecoveryCancel.IsBound())
     {
@@ -217,6 +222,10 @@ void AACT_PlayerController::ReleaseDefend()
     if (AACT_CharacterBase* Avatar = DefenseInputOwner.Get())
     {
         DefenseInputOwner.Reset();
+        if (UACT_DefenseComponent* Defense = Avatar->FindComponentByClass<UACT_DefenseComponent>())
+        {
+            Defense->bDefendHeld = false;
+        }
         if (UACT_ComboComponent* Combo = Avatar->FindComponentByClass<UACT_ComboComponent>())
         {
             Combo->bDefendHeld = false;

@@ -33,6 +33,7 @@ class ACTDEMO_API UACT_DefenseComponent : public UActorComponent
 
 public:
     UACT_DefenseComponent();
+    bool bDefendHeld = false;
     UACT_WeaponData* GetGuardWeapon() const;
     FACT_DefenseResult EvaluateDefense(const FACT_HitInfo& Hit) const;
 

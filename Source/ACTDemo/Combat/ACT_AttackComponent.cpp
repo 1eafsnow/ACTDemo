@@ -13,6 +13,13 @@ UACT_AttackComponent::UACT_AttackComponent()
 bool UACT_AttackComponent::RequestLightAttack(FGameplayTag AbilityTag, FGameplayTag InputTag)
 {
     AACT_CharacterBase* OwnerCharacter = Cast<AACT_CharacterBase>(GetOwner());
+    return OwnerCharacter && RequestLightAttackInDirection(AbilityTag, InputTag, OwnerCharacter->GetMoveIntent());
+}
+
+bool UACT_AttackComponent::RequestLightAttackInDirection(FGameplayTag AbilityTag, FGameplayTag InputTag, FVector Direction)
+{
+    AACT_CharacterBase* OwnerCharacter = Cast<AACT_CharacterBase>(GetOwner());
+    const FVector Facing = Direction.IsNearlyZero() && OwnerCharacter ? OwnerCharacter->GetActorForwardVector().GetSafeNormal2D() : Direction.GetSafeNormal2D();
     UACT_ComboComponent* ComboComponent = OwnerCharacter ? OwnerCharacter->FindComponentByClass<UACT_ComboComponent>() : nullptr;
     if (!ComboComponent || !AbilityTag.IsValid() || !InputTag.IsValid())
     {
@@ -26,7 +33,7 @@ bool UACT_AttackComponent::RequestLightAttack(FGameplayTag AbilityTag, FGameplay
             return false;
         }
 
-        CaptureAttackDirection(*OwnerCharacter);
+        AttackDirection = Facing;
 
         const FGameplayTag EventTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Combo.Input"));
 
@@ -38,14 +45,8 @@ bool UACT_AttackComponent::RequestLightAttack(FGameplayTag AbilityTag, FGameplay
         return true;
     }
 
-    CaptureAttackDirection(*OwnerCharacter);
+    AttackDirection = Facing;
     return OwnerCharacter->TryActivateAbilityByTag(AbilityTag);
-}
-
-void UACT_AttackComponent::CaptureAttackDirection(const AACT_CharacterBase& OwnerCharacter)
-{
-    const FVector Intent = OwnerCharacter.GetMoveIntent();
-    AttackDirection = Intent.IsNearlyZero() ? OwnerCharacter.GetActorForwardVector().GetSafeNormal2D() : Intent.GetSafeNormal2D();
 }
 
 void UACT_AttackComponent::SetAttackTurnWindow(bool bOpen)

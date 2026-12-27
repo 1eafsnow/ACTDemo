@@ -1,34 +1,48 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "AI/ACT_AICombatComponent.h"
+#include "Combat/ACT_AttackComponent.h"
+#include "Combo/ACT_ComboComponent.h"
+#include "Engine/World.h"
 
-// Sets default values for this component's properties
-UACT_AICombatComponent::UACT_AICombatComponent()
+bool UACT_AICombatComponent::IsAttacking() const
 {
-	// Set this component to be initialized when the game starts, and to be ticked every frame.  You can turn these features
-	// off to improve performance if you don't need them.
-	PrimaryComponentTick.bCanEverTick = true;
-
-	// ...
+    const UACT_ComboComponent* Combo = GetOwner()->FindComponentByClass<UACT_ComboComponent>();
+    return Combo && Combo->IsComboActive();
 }
 
-
-// Called when the game starts
-void UACT_AICombatComponent::BeginPlay()
+bool UACT_AICombatComponent::IsInRange(const AActor* Target) const
 {
-	Super::BeginPlay();
-
-	// ...
-	
+    return IsValid(Target) && GetOwner()->GetDistanceTo(Target) <= AttackRange;
 }
 
-
-// Called every frame
-void UACT_AICombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+void UACT_AICombatComponent::UpdateCooldown()
 {
-	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-
-	// ...
+    if (bWaitingForAttackEnd && !IsAttacking())
+    {
+        bWaitingForAttackEnd = false;
+        NextAttackTime = GetWorld()->GetTimeSeconds() + FMath::FRandRange(AttackIntervalMin, FMath::Max(AttackIntervalMin, AttackIntervalMax));
+    }
 }
 
+bool UACT_AICombatComponent::TryAttack(AActor* Target)
+{
+    UpdateCooldown();
+    if (!IsInRange(Target) || IsAttacking() || GetWorld()->GetTimeSeconds() < NextAttackTime)
+    {
+        return false;
+    }
+
+    const FVector Direction = (Target->GetActorLocation() - GetOwner()->GetActorLocation()).GetSafeNormal2D();
+    if (FVector::DotProduct(GetOwner()->GetActorForwardVector(), Direction) < FMath::Cos(FMath::DegreesToRadians(AttackAngle)))
+    {
+        return false;
+    }
+
+    UACT_AttackComponent* Attack = GetOwner()->FindComponentByClass<UACT_AttackComponent>();
+    if (!Attack || !Attack->RequestLightAttackInDirection(FGameplayTag::RequestGameplayTag(TEXT("Ability.Attack.Combo")), FGameplayTag::RequestGameplayTag(TEXT("Input.Attack.Light")), Direction) || !IsAttacking())
+    {
+        return false;
+    }
+
+    bWaitingForAttackEnd = true;
+    return true;
+}

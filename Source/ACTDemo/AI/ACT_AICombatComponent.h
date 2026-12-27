@@ -1,28 +1,57 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "ACT_AICombatComponent.generated.h"
 
-
-UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
+UCLASS(ClassGroup = (AI), meta = (BlueprintSpawnableComponent))
 class ACTDEMO_API UACT_AICombatComponent : public UActorComponent
 {
-	GENERATED_BODY()
+    GENERATED_BODY()
 
-public:	
-	// Sets default values for this component's properties
-	UACT_AICombatComponent();
+public:
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI")
+    TObjectPtr<class UBehaviorTree> BehaviorTree;
 
-protected:
-	// Called when the game starts
-	virtual void BeginPlay() override;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Sight", meta = (ClampMin = "0"))
+    float SightRadius = 2000.0f;
 
-public:	
-	// Called every frame
-	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Sight", meta = (ClampMin = "0"))
+    float LoseSightRadius = 2500.0f;
 
-		
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Sight", meta = (ClampMin = "0", ClampMax = "180"))
+    float PeripheralVisionAngle = 75.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Sight", meta = (ClampMin = "0"))
+    float TargetMemoryTime = 5.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Combat", meta = (ClampMin = "0"))
+    float MaxChaseDistance = 4000.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Combat", meta = (ClampMin = "0"))
+    float ChaseSpeed = 500.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Combat", meta = (ClampMin = "0"))
+    float CombatMoveSpeed = 250.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Combat", meta = (ClampMin = "0"))
+    float AttackRange = 180.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Combat", meta = (ClampMin = "0", ClampMax = "180"))
+    float AttackAngle = 45.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Combat", meta = (ClampMin = "0"))
+    float AttackIntervalMin = 1.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Combat", meta = (ClampMin = "0"))
+    float AttackIntervalMax = 2.5f;
+
+    bool IsAttacking() const;
+    bool IsInRange(const AActor* Target) const;
+    bool TryAttack(AActor* Target);
+    void UpdateCooldown();
+
+private:
+    bool bWaitingForAttackEnd = false;
+    double NextAttackTime = 0.0;
 };

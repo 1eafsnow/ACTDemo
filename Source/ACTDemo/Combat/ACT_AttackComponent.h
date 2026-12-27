@@ -18,6 +18,8 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Combat")
     bool RequestLightAttack(FGameplayTag AbilityTag, FGameplayTag InputTag);
 
+    bool RequestLightAttackInDirection(FGameplayTag AbilityTag, FGameplayTag InputTag, FVector Direction);
+
     UFUNCTION(BlueprintCallable, Category = "Combat|Rotation")
     void SetAttackTurnWindow(bool bOpen);
 
@@ -31,7 +33,6 @@ protected:
 
 private:
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
-    void CaptureAttackDirection(const AACT_CharacterBase& OwnerCharacter);
 
     FVector AttackDirection = FVector::ZeroVector;
     bool bAttackTurnWindowOpen = false;

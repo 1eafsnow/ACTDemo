@@ -16,7 +16,6 @@ UACT_GameplayAbility_Defend::UACT_GameplayAbility_Defend()
     InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
     SetAssetTags(FGameplayTagContainer(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend"))));
     ActivationOwnedTags.AddTag(FGameplayTag::RequestGameplayTag(TEXT("State.Defending")));
-    BlockAbilitiesWithTag.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Ability.Attack.Combo")));
 }
 
 bool UACT_GameplayAbility_Defend::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags, const FGameplayTagContainer* TargetTags, FGameplayTagContainer* OptionalRelevantTags) const

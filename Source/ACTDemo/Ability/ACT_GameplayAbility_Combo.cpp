@@ -3,6 +3,7 @@
 
 #include "Ability/ACT_GameplayAbility_Combo.h"
 #include "Combo/ACT_ComboComponent.h"
+#include "AbilitySystemComponent.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "Animation/AnimInstance.h"
@@ -206,6 +207,14 @@ bool UACT_GameplayAbility_Combo::StartFirstAttack(const FACT_ComboNode& AttackNo
     }
 
     if (!ActiveComboComponent->ConfirmAttack(true))
+    {
+        return false;
+    }
+
+    // Keep guard until the first attack is confirmed.
+    FGameplayTagContainer DefenseTags(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend")));
+    GetAbilitySystemComponentFromActorInfo()->CancelAbilities(&DefenseTags, nullptr, this);
+    if (!IsActive() || bEndingAbility || !ActiveComboComponent)
     {
         return false;
     }

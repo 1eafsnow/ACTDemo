@@ -17,6 +17,7 @@ public:
     void PressDodge(FGameplayTag Ability);
     void ReleaseDodge() { bDodgeHeld = false; }
     void SetDefenseHeld(bool bHeld);
+    bool IsDefenseHeld() const { return bDefenseHeld; }
     bool IsPerfectBlockReady(float Window) const;
     void ConsumePerfectBlock() { bPerfectBlockArmed = false; }
     bool Flush(bool bDodgeOnly = false);

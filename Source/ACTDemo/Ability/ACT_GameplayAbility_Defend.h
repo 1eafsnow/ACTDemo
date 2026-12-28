@@ -34,6 +34,12 @@ private:
     UFUNCTION()
     void InterruptGuard();
 
+    UFUNCTION()
+    void OnPerfectRecovery(FGameplayEventData Payload);
+
+    void OnPerfectMontageEnded(UAnimMontage* Montage, bool bInterrupted, uint32 PlaybackId);
+    void RecoverPerfectBlock();
+    void ClearPerfectBlock();
     void StopBlocking();
 
     UPROPERTY(Transient)
@@ -46,6 +52,8 @@ private:
     TObjectPtr<UAnimMontage> FeedbackMontage;
 
     TWeakObjectPtr<UAnimMontage> PerfectFeedback;
+    uint32 PerfectPlaybackId = 0;
+    bool bPerfectLocked = false;
 
     bool bBlocking = false;
     bool bEndingGuard = false;

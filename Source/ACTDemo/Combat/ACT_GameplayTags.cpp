@@ -2,6 +2,7 @@
 
 namespace ACTTags
 {
+    UE_DEFINE_GAMEPLAY_TAG(Event_Block_Perfect_Recover, "Event.Block.Perfect.Recover");
     UE_DEFINE_GAMEPLAY_TAG(Event_Block_Perfect, "Event.Block.Perfect");
     UE_DEFINE_GAMEPLAY_TAG(State_Staggered, "State.Staggered");
     UE_DEFINE_GAMEPLAY_TAG(Event_Death, "Event.Death");

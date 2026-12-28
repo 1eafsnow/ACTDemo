@@ -11,13 +11,11 @@
 class UACT_AbilitySystemComponent;
 class UGameplayAbility;
 class UACT_AttackComponent;
-class UACT_ComboComponent;
 class UACT_EquipmentComponent;
 class UACT_AttributeSet;
-class UACT_HitReactionComponent;
-class UACT_DefenseComponent;
+class UACT_DamageComponent;
 class UACT_CombatInputComponent;
-class UACT_ActionTransitionComponent;
+class UACT_CombatStateComponent;
 
 /**
  * Common base class for player and enemy characters.
@@ -28,27 +26,23 @@ class ACTDEMO_API AACT_CharacterBase : public ACharacter, public IAbilitySystemI
 	GENERATED_BODY()
 
 public:
+    UACT_DamageComponent* GetDamageComponent() const { return DamageComponent; }
+    void StopCombatForDeath();
     UACT_CombatInputComponent* GetCombatInput() const { return CombatInput; }
-    UACT_ActionTransitionComponent* GetActionTransition() const { return ActionTransition; }
+    UACT_CombatStateComponent* GetCombatState() const { return CombatState; }
 
 protected:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
     TObjectPtr<UACT_CombatInputComponent> CombatInput;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
-    TObjectPtr<UACT_ActionTransitionComponent> ActionTransition;
-
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
-    TObjectPtr<UACT_DefenseComponent> DefenseComponent;
+    TObjectPtr<UACT_CombatStateComponent> CombatState;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	TObjectPtr<UACT_AttackComponent> AttackComponent;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
-	TObjectPtr<UACT_HitReactionComponent> HitReactionComponent;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
-	TObjectPtr<UACT_ComboComponent> ComboComponent;
+	TObjectPtr<UACT_DamageComponent> DamageComponent;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Equipment")
 	TObjectPtr<UACT_EquipmentComponent> EquipmentComponent;
@@ -72,7 +66,7 @@ protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
 
-public:	
+public:
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
 
@@ -149,8 +143,6 @@ protected:
 private:
 	void InitializeAbilityActorInfo();
 	void GrantDefaultAbilities();
-
-	bool bDefaultAbilitiesGranted = false;
 
 	AActor* FindLockTarget() const;
 	void UpdateTargetLock(float DeltaTime);

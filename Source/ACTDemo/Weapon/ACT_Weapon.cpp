@@ -1,6 +1,6 @@
 #include "Weapon/ACT_Weapon.h"
 #include "Weapon/ACT_WeaponData.h"
-#include "Combat/ACT_HitReactionComponent.h"
+#include "Combat/ACT_DamageComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "CollisionShape.h"
@@ -100,7 +100,7 @@ void AACT_Weapon::TraceWeapon()
                 continue;
             }
 
-            UACT_HitReactionComponent* Reaction = Target->FindComponentByClass<UACT_HitReactionComponent>();
+            UACT_DamageComponent* Reaction = Target->FindComponentByClass<UACT_DamageComponent>();
             if (!Reaction)
             {
                 continue;

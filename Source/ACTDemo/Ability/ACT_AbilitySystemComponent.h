@@ -13,7 +13,13 @@ UCLASS(BlueprintType, Blueprintable, ClassGroup = (Abilities), meta = (Blueprint
 class ACTDEMO_API UACT_AbilitySystemComponent : public UAbilitySystemComponent
 {
 	GENERATED_BODY()
-	
+
 public:
 	UACT_AbilitySystemComponent();
+
+    void GrantDefaults(const TArray<TSubclassOf<UGameplayAbility>>& Classes);
+    bool ActivateCombatAbility(FGameplayTag Tag);
+
+private:
+    bool bDefaultsGranted = false;
 };

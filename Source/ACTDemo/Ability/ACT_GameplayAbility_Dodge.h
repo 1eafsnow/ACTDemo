@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Abilities/GameplayAbility.h"
+#include "Ability/ACT_GameplayAbilityBase.h"
 #include "ACT_GameplayAbility_Dodge.generated.h"
 
 class UAnimMontage;
@@ -15,7 +15,7 @@ enum class EACT_DodgeDirection : uint8
 };
 
 UCLASS()
-class ACTDEMO_API UACT_GameplayAbility_Dodge : public UGameplayAbility
+class ACTDEMO_API UACT_GameplayAbility_Dodge : public UACT_GameplayAbilityBase
 {
     GENERATED_BODY()
 

@@ -1,0 +1,46 @@
+#include "Combat/ACT_GameplayTags.h"
+
+namespace ACTTags
+{
+    UE_DEFINE_GAMEPLAY_TAG(Event_Death, "Event.Death");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Attack_Combo, "Ability.Attack.Combo");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Defend, "Ability.Defend");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Dodge, "Ability.Dodge");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_HitReact, "Ability.HitReact");
+    UE_DEFINE_GAMEPLAY_TAG(Data_Damage, "Data.Damage");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Attack, "Event.Attack");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Attack_HitWindow_Close, "Event.Attack.HitWindow.Close");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Attack_HitWindow_Open, "Event.Attack.HitWindow.Open");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Attack_TurnWindow_Close, "Event.Attack.TurnWindow.Close");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Attack_TurnWindow_Open, "Event.Attack.TurnWindow.Open");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Block_React, "Event.Block.React");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Cancel, "Event.Cancel");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Cancel_Attack_Close, "Event.Cancel.Attack.Close");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Cancel_Attack_Open, "Event.Cancel.Attack.Open");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Cancel_Defend_Close, "Event.Cancel.Defend.Close");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Cancel_Defend_Open, "Event.Cancel.Defend.Open");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Cancel_Dodge_Close, "Event.Cancel.Dodge.Close");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Cancel_Dodge_Open, "Event.Cancel.Dodge.Open");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Cancel_Move_Close, "Event.Cancel.Move.Close");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Cancel_Move_Open, "Event.Cancel.Move.Open");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Combo, "Event.Combo");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Combo_Input, "Event.Combo.Input");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Combo_Transition, "Event.Combo.Transition");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Combo_Window_Close, "Event.Combo.Window.Close");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Combo_Window_Open, "Event.Combo.Window.Open");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Defend_Release, "Event.Defend.Release");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Dodge_Invincible, "Event.Dodge.Invincible");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Dodge_Invincible_Close, "Event.Dodge.Invincible.Close");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Dodge_Invincible_Open, "Event.Dodge.Invincible.Open");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Dodge_Recovery, "Event.Dodge.Recovery");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Hit_React, "Event.Hit.React");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Move_Input, "Event.Move.Input");
+    UE_DEFINE_GAMEPLAY_TAG(Input_Attack_Light, "Input.Attack.Light");
+    UE_DEFINE_GAMEPLAY_TAG(State_Attacking, "State.Attacking");
+    UE_DEFINE_GAMEPLAY_TAG(State_Blocking, "State.Blocking");
+    UE_DEFINE_GAMEPLAY_TAG(State_Dead, "State.Dead");
+    UE_DEFINE_GAMEPLAY_TAG(State_Defending, "State.Defending");
+    UE_DEFINE_GAMEPLAY_TAG(State_Dodging, "State.Dodging");
+    UE_DEFINE_GAMEPLAY_TAG(State_HitReacting, "State.HitReacting");
+    UE_DEFINE_GAMEPLAY_TAG(State_Invincible, "State.Invincible");
+}

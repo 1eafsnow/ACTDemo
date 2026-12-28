@@ -1,6 +1,10 @@
 #include "Combat/ACT_AttackComponent.h"
+#include "Combat/ACT_GameplayTags.h"
+#include "Combat/ACT_CombatStateComponent.h"
+#include "Engine/World.h"
+#include "Weapon/ACT_EquipmentComponent.h"
+#include "Weapon/ACT_Weapon.h"
 #include "Character/ACT_CharacterBase.h"
-#include "Combo/ACT_ComboComponent.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "Abilities/GameplayAbilityTypes.h"
 
@@ -20,22 +24,21 @@ bool UACT_AttackComponent::RequestLightAttackInDirection(FGameplayTag AbilityTag
 {
     AACT_CharacterBase* OwnerCharacter = Cast<AACT_CharacterBase>(GetOwner());
     const FVector Facing = Direction.IsNearlyZero() && OwnerCharacter ? OwnerCharacter->GetActorForwardVector().GetSafeNormal2D() : Direction.GetSafeNormal2D();
-    UACT_ComboComponent* ComboComponent = OwnerCharacter ? OwnerCharacter->FindComponentByClass<UACT_ComboComponent>() : nullptr;
-    if (!ComboComponent || !AbilityTag.IsValid() || !InputTag.IsValid())
+    if (!OwnerCharacter || OwnerCharacter->GetCombatState()->IsLocked() || !AbilityTag.IsValid() || !InputTag.IsValid())
     {
         return false;
     }
 
-    if (ComboComponent->IsComboActive())
+    if (IsComboActive())
     {
-        if (!ComboComponent->SubmitInput(InputTag))
+        if (!SubmitInput(InputTag))
         {
             return false;
         }
 
         AttackDirection = Facing;
 
-        const FGameplayTag EventTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Combo.Input"));
+        const FGameplayTag EventTag = ACTTags::Event_Combo_Input;
 
         FGameplayEventData EventData;
         EventData.EventTag = EventTag;
@@ -43,6 +46,11 @@ bool UACT_AttackComponent::RequestLightAttackInDirection(FGameplayTag AbilityTag
 
         UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(OwnerCharacter, EventTag, EventData);
         return true;
+    }
+
+    if (!OwnerCharacter->GetCombatState()->CanAttack())
+    {
+        return false;
     }
 
     AttackDirection = Facing;
@@ -67,4 +75,288 @@ void UACT_AttackComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 
     const FRotator TargetRotation(0.0f, AttackDirection.Rotation().Yaw, 0.0f);
     OwnerCharacter->SetActorRotation(FMath::RInterpTo(OwnerCharacter->GetActorRotation(), TargetRotation, DeltaTime, AttackTurnSpeed));
+}
+
+void UACT_AttackComponent::SetHitWindow(bool bOpen)
+{
+    if (!bOpen)
+    {
+        if (AACT_Weapon* Weapon = ActiveHitWeapon.Get())
+        {
+            Weapon->StopHitDetection();
+        }
+        ActiveHitWeapon.Reset();
+        return;
+    }
+
+    const AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetOwner());
+    UACT_EquipmentComponent* Equipment = Avatar ? Avatar->GetEquipmentComponent() : nullptr;
+    AACT_Weapon* Weapon = Equipment ? Equipment->GetEquippedWeapon() : nullptr;
+    if (IsComboActive() && !ActiveHitWeapon.IsValid() && IsValid(Weapon))
+    {
+        ActiveHitWeapon = Weapon;
+        Weapon->StartHitDetection();
+    }
+}
+
+void UACT_AttackComponent::CloseAttackWindows()
+{
+    SetHitWindow(false);
+    SetAttackTurnWindow(false);
+    OnRecoveryCancel.Unbind();
+}
+
+bool UACT_AttackComponent::StartCombo(UACT_ComboData* ComboData, FGameplayTag InputTag, FACT_ComboNode& OutAttackNode)
+{
+    OutAttackNode = FACT_ComboNode();
+
+    if (IsComboActive() || !IsValid(ComboData) || !InputTag.IsValid())
+    {
+        return false;
+    }
+
+    ActiveComboData = ComboData;
+
+    FName EntryNodeId = NAME_None;
+
+    if (ResumeComboData == ComboData && !ResumeNodeId.IsNone())
+    {
+        const FACT_ComboNode* ResumeNode = FindNode(ResumeNodeId);
+
+        if (ResumeNode)
+        {
+            const FACT_ComboTransition* Transition = ResumeNode->Transitions.FindByPredicate([InputTag](const FACT_ComboTransition& Item) { return Item.InputTag == InputTag; });
+
+            if (Transition)
+            {
+                EntryNodeId = Transition->NextNodeId;
+            }
+        }
+    }
+
+    ClearResumeWindow();
+
+    if (EntryNodeId.IsNone())
+    {
+        EntryNodeId = FindEntryNode(InputTag);
+    }
+
+    const FACT_ComboNode* EntryNode = FindNode(EntryNodeId);
+
+    if (!EntryNode || !EntryNode->Montage)
+    {
+        ResetState();
+        return false;
+    }
+
+    PendingNodeId = EntryNodeId;
+    OutAttackNode = *EntryNode;
+    return true;
+}
+
+bool UACT_AttackComponent::SubmitInput(FGameplayTag InputTag)
+{
+    if (!IsComboActive() || !bInputWindowOpen || !PendingNodeId.IsNone() || !InputTag.IsValid())
+    {
+        return false;
+    }
+
+    const FName Next = FindNextNode(InputTag);
+    const FACT_ComboNode* Node = FindNode(Next);
+    if (!Node || !Node->Montage)
+    {
+        return false;
+    }
+    QueuedNodeId = Next;
+    return true;
+}
+
+void UACT_AttackComponent::OpenInputWindow()
+{
+    if (!IsComboActive() || CurrentNodeId.IsNone() || !PendingNodeId.IsNone())
+    {
+        return;
+    }
+
+    bInputWindowOpen = true;
+}
+
+void UACT_AttackComponent::CloseInputWindow()
+{
+    bInputWindowOpen = false;
+    QueuedNodeId = NAME_None;
+}
+
+bool UACT_AttackComponent::CommitTransition(FACT_ComboNode& OutAttackNode)
+{
+    OutAttackNode = FACT_ComboNode();
+
+    if (!IsComboActive() || !bInputWindowOpen || QueuedNodeId.IsNone() || !PendingNodeId.IsNone())
+    {
+        return false;
+    }
+
+    const FName NextNodeId = QueuedNodeId;
+
+    QueuedNodeId = NAME_None;
+    bInputWindowOpen = false;
+
+    const FACT_ComboNode* NextNode = FindNode(NextNodeId);
+
+    if (!NextNode || !NextNode->Montage)
+    {
+        return false;
+    }
+
+    PendingNodeId = NextNodeId;
+    OutAttackNode = *NextNode;
+    return true;
+}
+
+bool UACT_AttackComponent::ConfirmAttack(bool bAccepted)
+{
+    if (!IsComboActive() || PendingNodeId.IsNone())
+    {
+        return false;
+    }
+
+    if (!bAccepted)
+    {
+        EndCombo();
+        return false;
+    }
+
+    CurrentNodeId = PendingNodeId;
+    PendingNodeId = NAME_None;
+    QueuedNodeId = NAME_None;
+    bInputWindowOpen = false;
+    return true;
+}
+
+void UACT_AttackComponent::EndCombo()
+{
+    if (!IsComboActive())
+    {
+        return;
+    }
+
+    CloseAttackWindows();
+    ResetState();
+    OnComboEnded.Broadcast();
+}
+
+bool UACT_AttackComponent::IsComboActive() const
+{
+    return ActiveComboData != nullptr;
+}
+
+bool UACT_AttackComponent::IsInputWindowOpen() const
+{
+    return bInputWindowOpen;
+}
+
+FName UACT_AttackComponent::GetCurrentNodeId() const
+{
+    return CurrentNodeId;
+}
+
+void UACT_AttackComponent::NotifyAttackStarted()
+{
+    const FACT_ComboNode* CurrentNode = FindNode(CurrentNodeId);
+
+    if (CurrentNode)
+    {
+        OnAttackStarted.Broadcast(*CurrentNode);
+    }
+}
+
+void UACT_AttackComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    CloseAttackWindows();
+    ClearResumeWindow();
+    ResetState();
+    Super::EndPlay(EndPlayReason);
+}
+
+const FACT_ComboNode* UACT_AttackComponent::FindNode(FName NodeId) const
+{
+    if (!ActiveComboData || NodeId.IsNone())
+    {
+        return nullptr;
+    }
+
+    return ActiveComboData->Nodes.FindByPredicate([NodeId](const FACT_ComboNode& Node) { return Node.NodeId == NodeId; });
+}
+
+FName UACT_AttackComponent::FindEntryNode(FGameplayTag InputTag) const
+{
+    if (!ActiveComboData)
+    {
+        return NAME_None;
+    }
+
+    const FACT_ComboEntry* Entry = ActiveComboData->EntryPoints.FindByPredicate([InputTag](const FACT_ComboEntry& Item) { return Item.InputTag == InputTag; });
+
+    return Entry ? Entry->NodeId : NAME_None;
+}
+
+FName UACT_AttackComponent::FindNextNode(FGameplayTag InputTag) const
+{
+    const FACT_ComboNode* CurrentNode = FindNode(CurrentNodeId);
+
+    if (!CurrentNode)
+    {
+        return NAME_None;
+    }
+
+    const FACT_ComboTransition* Transition = CurrentNode->Transitions.FindByPredicate([InputTag](const FACT_ComboTransition& Item) { return Item.InputTag == InputTag; });
+
+    return Transition ? Transition->NextNodeId : NAME_None;
+}
+
+void UACT_AttackComponent::ResetState()
+{
+    ActiveComboData = nullptr;
+    CurrentNodeId = NAME_None;
+    PendingNodeId = NAME_None;
+    QueuedNodeId = NAME_None;
+    bInputWindowOpen = false;
+}
+
+void UACT_AttackComponent::StartResumeWindow()
+{
+    ClearResumeWindow();
+
+    if (!IsComboActive() || CurrentNodeId.IsNone() || ResumeWindowDuration <= 0.0f || !GetWorld())
+    {
+        return;
+    }
+
+    ResumeComboData = ActiveComboData;
+    ResumeNodeId = CurrentNodeId;
+
+    GetWorld()->GetTimerManager().SetTimer(ResumeTimerHandle, this, &UACT_AttackComponent::ClearResumeWindow, ResumeWindowDuration, false);
+}
+
+void UACT_AttackComponent::ClearResumeWindow()
+{
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(ResumeTimerHandle);
+    }
+
+    ResumeComboData = nullptr;
+    ResumeNodeId = NAME_None;
+}
+
+void UACT_AttackComponent::HandleAttackWindow(FGameplayTag Event)
+{
+    if (Event == ACTTags::Event_Attack_TurnWindow_Open || Event == ACTTags::Event_Attack_TurnWindow_Close)
+    {
+        SetAttackTurnWindow(Event == ACTTags::Event_Attack_TurnWindow_Open);
+    }
+    else if (Event == ACTTags::Event_Attack_HitWindow_Open || Event == ACTTags::Event_Attack_HitWindow_Close)
+    {
+        SetHitWindow(Event == ACTTags::Event_Attack_HitWindow_Open);
+    }
 }

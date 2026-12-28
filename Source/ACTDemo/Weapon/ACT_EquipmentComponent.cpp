@@ -1,12 +1,13 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "Weapon/ACT_EquipmentComponent.h"
+#include "Combat/ACT_GameplayTags.h"
 #include "ACT_Weapon.h"
 #include "ACT_WeaponData.h"
 #include "Animation/AnimInstance.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
-#include "Combo/ACT_ComboComponent.h"
+#include "Combat/ACT_AttackComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
@@ -42,7 +43,7 @@ bool UACT_EquipmentComponent::EquipWeapon(UACT_WeaponData* Data)
     }
 
     const UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwner());
-    if (ASC && ASC->HasMatchingGameplayTag(FGameplayTag::RequestGameplayTag(TEXT("State.Defending"))))
+    if (ASC && ASC->HasMatchingGameplayTag(ACTTags::State_Defending))
     {
         return false;
     }
@@ -114,7 +115,7 @@ bool UACT_EquipmentComponent::EquipWeapon(UACT_WeaponData* Data)
 bool UACT_EquipmentComponent::UnequipWeapon()
 {
     const UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwner());
-    if (ASC && ASC->HasMatchingGameplayTag(FGameplayTag::RequestGameplayTag(TEXT("State.Defending"))))
+    if (ASC && ASC->HasMatchingGameplayTag(ACTTags::State_Defending))
     {
         return false;
     }
@@ -155,7 +156,7 @@ UACT_ComboData* UACT_EquipmentComponent::GetWeaponComboData() const
 
 bool UACT_EquipmentComponent::IsComboActive() const
 {
-    const UACT_ComboComponent* ComboComponent = GetOwner() ? GetOwner()->FindComponentByClass<UACT_ComboComponent>() : nullptr;
+    const UACT_AttackComponent* ComboComponent = GetOwner() ? GetOwner()->FindComponentByClass<UACT_AttackComponent>() : nullptr;
     return ComboComponent && ComboComponent->IsComboActive();
 }
 
@@ -169,4 +170,3 @@ void UACT_EquipmentComponent::DestroyEquippedWeapon()
     EquippedWeapon = nullptr;
     EquippedData = nullptr;
 }
-

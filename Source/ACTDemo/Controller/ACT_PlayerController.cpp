@@ -1,7 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
-
 #include "Controller/ACT_PlayerController.h"
+#include "Combat/ACT_GameplayTags.h"
 #include "Character/ACT_CharacterBase.h"
 #include "Combat/ACT_CombatInputComponent.h"
 #include "EnhancedInputComponent.h"
@@ -172,7 +172,7 @@ void AACT_PlayerController::Dodge()
 {
     if (AACT_CharacterBase* ControlledCharacter = Cast<AACT_CharacterBase>(GetPawn()))
     {
-        const FGameplayTag Tag = DodgeAbilityTag.IsValid() ? DodgeAbilityTag : FGameplayTag::RequestGameplayTag(TEXT("Ability.Dodge"));
+        const FGameplayTag Tag = DodgeAbilityTag.IsValid() ? DodgeAbilityTag : ACTTags::Ability_Dodge;
         ControlledCharacter->GetCombatInput()->PressDodge(Tag);
     }
 }
@@ -204,7 +204,7 @@ void AACT_PlayerController::ReleaseDefend()
         DefenseInputOwner.Reset();
         Avatar->GetCombatInput()->SetDefenseHeld(false);
         FGameplayEventData Payload;
-        Payload.EventTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Defend.Release"));
+        Payload.EventTag = ACTTags::Event_Defend_Release;
         UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(Avatar, Payload.EventTag, Payload);
     }
 }

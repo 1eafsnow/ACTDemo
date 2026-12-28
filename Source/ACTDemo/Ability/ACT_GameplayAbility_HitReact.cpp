@@ -1,16 +1,24 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
-
 #include "Ability/ACT_GameplayAbility_HitReact.h"
+#include "Combat/ACT_GameplayTags.h"
+#include "GameFramework/Controller.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Combat/ACT_AttackComponent.h"
+#include "Combat/ACT_CombatInputComponent.h"
+#include "Character/ACT_CharacterBase.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Animation/AnimMontage.h"
 #include "Debug/ACT_Debug.h"
 
 UACT_GameplayAbility_HitReact::UACT_GameplayAbility_HitReact()
 {
-    InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
     bRetriggerInstancedAbility = true;
-    CancelAbilitiesWithTag.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend")));
+    SetAssetTags(FGameplayTagContainer(ACTTags::Ability_HitReact));
+    ActivationOwnedTags.AddTag(ACTTags::State_HitReacting);
+    CancelAbilitiesWithTag.AddTag(ACTTags::Ability_Attack_Combo);
+    CancelAbilitiesWithTag.AddTag(ACTTags::Ability_Dodge);
+    CancelAbilitiesWithTag.AddTag(ACTTags::Ability_Defend);
 }
 
 void UACT_GameplayAbility_HitReact::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
@@ -29,13 +37,30 @@ void UACT_GameplayAbility_HitReact::ActivateAbility(const FGameplayAbilitySpecHa
         return;
     }
 
-    UAbilityTask_PlayMontageAndWait* MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, HitReactMontage, 1.0f, NAME_None, true);
+    UAbilityTask_PlayMontageAndWait* MontageTask = CreatePlayback(HitReactMontage);
 
     if (!MontageTask)
     {
         UE_LOG(LogTemp, Warning, TEXT("Failed to create hit reaction montage task."));
         EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
         return;
+    }
+
+    if (AACT_CharacterBase* Avatar = GetCombatAvatar())
+    {
+        Avatar->GetCombatInput()->ClearPendingPress();
+        Avatar->GetAttackComponent()->ClearResumeWindow();
+        Avatar->ConsumeMovementInputVector();
+        if (AController* Controller = Avatar->GetController(); Controller && !Avatar->IsPlayerControlled())
+        {
+            Controller->StopMovement();
+        }
+        UCharacterMovementComponent* Movement = Avatar->GetCharacterMovement();
+        if (Movement->IsMovingOnGround())
+        {
+            Movement->Velocity.X = 0.0f;
+            Movement->Velocity.Y = 0.0f;
+        }
     }
 
     MontageTask->OnCompleted.AddDynamic(this, &UACT_GameplayAbility_HitReact::HandleMontageCompleted);
@@ -48,7 +73,12 @@ void UACT_GameplayAbility_HitReact::HandleMontageCompleted()
 {
     if (IsActive())
     {
+        TWeakObjectPtr<AACT_CharacterBase> Avatar = GetCombatAvatar();
         EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
+        if (Avatar.IsValid())
+        {
+            Avatar->GetCombatInput()->Flush();
+        }
     }
 }
 

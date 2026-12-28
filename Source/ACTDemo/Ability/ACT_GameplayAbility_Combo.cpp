@@ -1,8 +1,8 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
-
 #include "Ability/ACT_GameplayAbility_Combo.h"
-#include "Combo/ACT_ComboComponent.h"
+#include "Combat/ACT_GameplayTags.h"
+#include "Combat/ACT_AttackComponent.h"
 #include "AbilitySystemComponent.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
@@ -11,8 +11,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Actor.h"
 #include "Character/ACT_CharacterBase.h"
-#include "Combat/ACT_AttackComponent.h"
-#include "Combat/ACT_ActionTransitionComponent.h"
+#include "Combat/ACT_CombatStateComponent.h"
 #include "Combat/ACT_CombatInputComponent.h"
 #include "Weapon/ACT_EquipmentComponent.h"
 #include "Weapon/ACT_Weapon.h"
@@ -20,7 +19,8 @@
 
 UACT_GameplayAbility_Combo::UACT_GameplayAbility_Combo()
 {
-    InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
+    SetAssetTags(FGameplayTagContainer(ACTTags::Ability_Attack_Combo));
+    ActivationOwnedTags.AddTag(ACTTags::State_Attacking);
 }
 
 bool UACT_GameplayAbility_Combo::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags, const FGameplayTagContainer* TargetTags, FGameplayTagContainer* OptionalRelevantTags) const
@@ -37,7 +37,7 @@ bool UACT_GameplayAbility_Combo::CanActivateAbility(const FGameplayAbilitySpecHa
         return false;
     }
 
-    if (!CharacterBase->GetActionTransition()->Allows(EACT_Action::Attack))
+    if (!CharacterBase->GetCombatState()->CanAttack())
     {
         return false;
     }
@@ -63,10 +63,8 @@ void UACT_GameplayAbility_Combo::ActivateAbility(const FGameplayAbilitySpecHandl
 
     bEndingAbility = false;
     bOwnsCombo = false;
-    ActiveComboComponent = nullptr;
+    ActiveAttack = nullptr;
     ActiveMontage = nullptr;
-    bTransitionReached = false;
-    bCanCancelRecovery = false;
 
     if (!ActorInfo || !ActorInfo->AvatarActor.IsValid() || !EntryInputTag.IsValid())
     {
@@ -75,24 +73,9 @@ void UACT_GameplayAbility_Combo::ActivateAbility(const FGameplayAbilitySpecHandl
         return;
     }
 
-    TurnWindowComponent.Reset();
+    ActiveAttack = GetCombatAvatar() ? GetCombatAvatar()->GetAttackComponent() : nullptr;
 
-    if (!StartHitWindowEventTasks())
-    {
-        EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
-        return;
-    }
-
-    if (!StartTurnWindowEventTasks())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("Failed to start attack turn window event tasks."));
-        EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
-        return;
-    }
-
-    ActiveComboComponent = ActorInfo->AvatarActor->FindComponentByClass<UACT_ComboComponent>();
-
-    if (!ActiveComboComponent || ActiveComboComponent->IsComboActive())
+    if (!ActiveAttack || ActiveAttack->IsComboActive())
     {
         UE_LOG(LogTemp, Warning, TEXT("Combo component is unavailable or already active."));
         EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
@@ -126,7 +109,7 @@ void UACT_GameplayAbility_Combo::ActivateAbility(const FGameplayAbilitySpecHandl
     }
 
     FACT_ComboNode EntryAttack;
-    if (!ActiveComboComponent->StartCombo(SelectedComboData, EntryInputTag, EntryAttack))
+    if (!ActiveAttack->StartCombo(SelectedComboData, EntryInputTag, EntryAttack))
     {
         UE_LOG(LogTemp, Warning, TEXT("Failed to find the combo entry attack."));
         EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
@@ -134,7 +117,7 @@ void UACT_GameplayAbility_Combo::ActivateAbility(const FGameplayAbilitySpecHandl
     }
 
     bOwnsCombo = true;
-    CharacterBase->GetActionTransition()->BeginAction(EACT_Action::Attack);
+    CharacterBase->GetCombatState()->BeginAction(EACT_Action::Attack);
 
     if (!StartFirstAttack(EntryAttack) && IsActive() && !bEndingAbility)
     {
@@ -144,45 +127,65 @@ void UACT_GameplayAbility_Combo::ActivateAbility(const FGameplayAbilitySpecHandl
 
 bool UACT_GameplayAbility_Combo::StartWindowEventTasks()
 {
-    const FGameplayTag OpenTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Combo.Window.Open"));
-    const FGameplayTag TransitionTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Combo.Transition"));
-    const FGameplayTag CloseTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Combo.Window.Close"));
-    const FGameplayTag InputTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Combo.Input"));
-    const FGameplayTag MoveTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Move.Input"));
-
-    UAbilityTask_WaitGameplayEvent* OpenTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, OpenTag, nullptr, false, true);
-    UAbilityTask_WaitGameplayEvent* TransitionTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, TransitionTag, nullptr, false, true);
-    UAbilityTask_WaitGameplayEvent* CloseTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, CloseTag, nullptr, false, true);
-    UAbilityTask_WaitGameplayEvent* InputTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, InputTag, nullptr, false, true);
-    UAbilityTask_WaitGameplayEvent* MoveTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, MoveTag, nullptr, false, true);
-    UAbilityTask_WaitGameplayEvent* CancelTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(
-        this, FGameplayTag::RequestGameplayTag(TEXT("Event.Cancel")), nullptr, false, false);
-
-    if (!OpenTask || !TransitionTask || !CloseTask || !InputTask || !MoveTask || !CancelTask)
+    UAbilityTask_WaitGameplayEvent* Attacks = WatchEvent(ACTTags::Event_Attack, false);
+    UAbilityTask_WaitGameplayEvent* Combo = WatchEvent(ACTTags::Event_Combo, false);
+    UAbilityTask_WaitGameplayEvent* Cancel = WatchEvent(ACTTags::Event_Cancel, false);
+    UAbilityTask_WaitGameplayEvent* Move = WatchEvent(ACTTags::Event_Move_Input);
+    if (!Attacks || !Combo || !Cancel || !Move)
     {
         return false;
     }
 
-    OpenTask->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Combo::HandleWindowOpen);
-    TransitionTask->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Combo::HandleTransition);
-    CloseTask->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Combo::HandleWindowClose);
-    InputTask->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Combo::HandleComboInput);
-    MoveTask->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Combo::HandleMoveInput);
-
-    CancelTask->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Combo::HandleTransition);
-    CancelTask->ReadyForActivation();
-    OpenTask->ReadyForActivation();
-    TransitionTask->ReadyForActivation();
-    CloseTask->ReadyForActivation();
-    InputTask->ReadyForActivation();
-    MoveTask->ReadyForActivation();
-
+    Attacks->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Combo::HandleAttackEvent);
+    Combo->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Combo::HandleComboEvent);
+    Cancel->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Combo::HandleTransition);
+    Move->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Combo::HandleMoveInput);
+    Attacks->ReadyForActivation();
+    Combo->ReadyForActivation();
+    Cancel->ReadyForActivation();
+    Move->ReadyForActivation();
     return true;
+}
+
+void UACT_GameplayAbility_Combo::HandleAttackEvent(FGameplayEventData Payload)
+{
+    if (ActiveAttack && bOwnsCombo && !bEndingAbility)
+    {
+        ActiveAttack->HandleAttackWindow(Payload.EventTag);
+    }
+}
+
+void UACT_GameplayAbility_Combo::HandleComboEvent(FGameplayEventData Payload)
+{
+    if (!ActiveAttack || !bOwnsCombo || bEndingAbility)
+    {
+        return;
+    }
+    if (Payload.EventTag == ACTTags::Event_Combo_Window_Open)
+    {
+        ActiveAttack->OpenInputWindow();
+        if (AACT_CharacterBase* Avatar = GetCombatAvatar())
+        {
+            Avatar->GetCombatInput()->Flush();
+        }
+    }
+    else if (Payload.EventTag == ACTTags::Event_Combo_Window_Close)
+    {
+        ActiveAttack->CloseInputWindow();
+    }
+    else if (Payload.EventTag == ACTTags::Event_Combo_Transition)
+    {
+        HandleTransition(Payload);
+    }
+    else if (Payload.EventTag == ACTTags::Event_Combo_Input)
+    {
+        TryCommitBufferedInput();
+    }
 }
 
 bool UACT_GameplayAbility_Combo::StartFirstAttack(const FACT_ComboNode& AttackNode)
 {
-    if (!ActiveComboComponent || !AttackNode.Montage)
+    if (!ActiveAttack || !AttackNode.Montage)
     {
         return false;
     }
@@ -198,7 +201,7 @@ bool UACT_GameplayAbility_Combo::StartFirstAttack(const FACT_ComboNode& AttackNo
         return false;
     }
 
-    UAbilityTask_PlayMontageAndWait* MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, AttackNode.Montage, 1.0f, AttackNode.SectionName, true);
+    UAbilityTask_PlayMontageAndWait* MontageTask = CreatePlayback(AttackNode.Montage, AttackNode.SectionName);
 
     if (!MontageTask)
     {
@@ -213,31 +216,31 @@ bool UACT_GameplayAbility_Combo::StartFirstAttack(const FACT_ComboNode& AttackNo
     ActiveMontage = AttackNode.Montage;
     MontageTask->ReadyForActivation();
 
-    if (!IsActive() || bEndingAbility || !ActiveComboComponent)
+    if (!IsActive() || bEndingAbility || !ActiveAttack)
     {
         return false;
     }
 
-    if (!ActiveComboComponent->ConfirmAttack(true))
+    if (!ActiveAttack->ConfirmAttack(true))
     {
         return false;
     }
 
     // Keep guard until the first attack is confirmed.
-    FGameplayTagContainer DefenseTags(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend")));
+    FGameplayTagContainer DefenseTags(ACTTags::Ability_Defend);
     GetAbilitySystemComponentFromActorInfo()->CancelAbilities(&DefenseTags, nullptr, this);
-    if (!IsActive() || bEndingAbility || !ActiveComboComponent)
+    if (!IsActive() || bEndingAbility || !ActiveAttack)
     {
         return false;
     }
 
-    ActiveComboComponent->NotifyAttackStarted();
+    ActiveAttack->NotifyAttackStarted();
     return true;
 }
 
 bool UACT_GameplayAbility_Combo::TransitionToAttack(const FACT_ComboNode& AttackNode)
 {
-    if (!ActiveComboComponent || !ActiveMontage || AttackNode.Montage != ActiveMontage || AttackNode.SectionName.IsNone())
+    if (!ActiveAttack || !ActiveMontage || AttackNode.Montage != ActiveMontage || AttackNode.SectionName.IsNone())
     {
         UE_LOG(LogTemp, Warning, TEXT("The next attack must use a section in the active montage."));
         return false;
@@ -257,51 +260,33 @@ bool UACT_GameplayAbility_Combo::TransitionToAttack(const FACT_ComboNode& Attack
         return false;
     }
 
-    if (!ActiveComboComponent->ConfirmAttack(true))
+    if (!ActiveAttack->ConfirmAttack(true))
     {
         return false;
     }
 
-    if (AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo()))
+    if (AACT_CharacterBase* Avatar = GetCombatAvatar())
     {
-        Avatar->GetActionTransition()->BeginAction(EACT_Action::Attack);
+        Avatar->GetCombatState()->BeginAction(EACT_Action::Attack);
     }
-    bCanCancelRecovery = false;
-    ActiveComboComponent->OnRecoveryCancel.Unbind();
-    StopWeaponHitDetection();
-    CloseTurnWindow();
+    ActiveAttack->CloseAttackWindows();
     AnimInstance->Montage_JumpToSection(AttackNode.SectionName, ActiveMontage);
-    ActiveComboComponent->NotifyAttackStarted();
+    ActiveAttack->NotifyAttackStarted();
     return true;
-}
-
-void UACT_GameplayAbility_Combo::HandleWindowOpen(FGameplayEventData Payload)
-{
-    if (!ActiveComboComponent || !bOwnsCombo || bEndingAbility)
-    {
-        return;
-    }
-
-    ActiveComboComponent->OpenInputWindow();
-    if (AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo()))
-    {
-        bTransitionReached = Avatar->GetActionTransition()->Allows(EACT_Action::Attack);
-        Avatar->GetCombatInput()->Flush();
-    }
 }
 
 void UACT_GameplayAbility_Combo::HandleTransition(FGameplayEventData Payload)
 {
-    AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo());
-    if (!Avatar || !ActiveComboComponent || !bOwnsCombo || bEndingAbility)
+    AACT_CharacterBase* Avatar = GetCombatAvatar();
+    if (!Avatar || !ActiveAttack || !bOwnsCombo || bEndingAbility)
     {
         return;
     }
 
-    UACT_ActionTransitionComponent* Rules = Avatar->GetActionTransition();
-    if (Payload.EventTag == FGameplayTag::RequestGameplayTag(TEXT("Event.Combo.Transition")))
+    UACT_CombatStateComponent* Rules = Avatar->GetCombatState();
+    if (Payload.EventTag == ACTTags::Event_Combo_Transition)
     {
-        if (!ActiveComboComponent->IsInputWindowOpen())
+        if (!ActiveAttack->IsInputWindowOpen())
         {
             return;
         }
@@ -312,16 +297,15 @@ void UACT_GameplayAbility_Combo::HandleTransition(FGameplayEventData Payload)
         return;
     }
 
-    bTransitionReached = Rules->Allows(EACT_Action::Attack);
-    bCanCancelRecovery = Rules->Allows(EACT_Action::Move)
-        || Rules->Allows(EACT_Action::Dodge) || Rules->Allows(EACT_Action::Defend);
-    if (bCanCancelRecovery)
+    const bool bInterruptible = Rules->Allows(EACT_Action::Move)
+        || Rules->CanDodge() || Rules->CanDefend();
+    if (bInterruptible)
     {
-        ActiveComboComponent->OnRecoveryCancel.BindUObject(this, &UACT_GameplayAbility_Combo::CancelRecovery);
+        ActiveAttack->OnRecoveryCancel.BindUObject(this, &UACT_GameplayAbility_Combo::CancelRecovery);
     }
     else
     {
-        ActiveComboComponent->OnRecoveryCancel.Unbind();
+        ActiveAttack->OnRecoveryCancel.Unbind();
     }
 
     if (Avatar->GetCombatInput()->Flush(true) || !IsActive() || bEndingAbility)
@@ -329,49 +313,26 @@ void UACT_GameplayAbility_Combo::HandleTransition(FGameplayEventData Payload)
         return;
     }
     TryCommitBufferedInput();
-    if (IsActive() && !bEndingAbility && bCanCancelRecovery)
+    if (IsActive() && !bEndingAbility && ActiveAttack && ActiveAttack->OnRecoveryCancel.IsBound())
     {
         Avatar->GetCombatInput()->Flush();
         TryCancelForMovement();
     }
 }
 
-void UACT_GameplayAbility_Combo::HandleWindowClose(FGameplayEventData Payload)
-{
-    if (!ActiveComboComponent || !bOwnsCombo || bEndingAbility)
-    {
-        return;
-    }
-
-    bTransitionReached = false;
-    ActiveComboComponent->CloseInputWindow();
-}
-
-void UACT_GameplayAbility_Combo::HandleComboInput(FGameplayEventData Payload)
-{
-    if (!bTransitionReached || bEndingAbility)
-    {
-        return;
-    }
-
-    TryCommitBufferedInput();
-}
-
 void UACT_GameplayAbility_Combo::TryCommitBufferedInput()
 {
-    if (!ActiveComboComponent || !bOwnsCombo || bEndingAbility || !bTransitionReached)
+    if (!ActiveAttack || !bOwnsCombo || bEndingAbility || !GetCombatAvatar() || !GetCombatAvatar()->GetCombatState()->CanAttack())
     {
         return;
     }
 
     FACT_ComboNode NextAttack;
 
-    if (!ActiveComboComponent->CommitTransition(NextAttack))
+    if (!ActiveAttack->CommitTransition(NextAttack))
     {
         return;
     }
-
-    bTransitionReached = false;
 
     if (!TransitionToAttack(NextAttack) && IsActive() && !bEndingAbility)
     {
@@ -383,7 +344,7 @@ void UACT_GameplayAbility_Combo::HandleMontageCompleted()
 {
     if (!bEndingAbility)
     {
-        TWeakObjectPtr<AACT_CharacterBase> Avatar = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo());
+        TWeakObjectPtr<AACT_CharacterBase> Avatar = GetCombatAvatar();
         EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
         if (Avatar.IsValid())
         {
@@ -408,77 +369,22 @@ void UACT_GameplayAbility_Combo::EndAbility(const FGameplayAbilitySpecHandle Han
     }
 
     bEndingAbility = true;
-    StopWeaponHitDetection();
 
-    if (ActiveComboComponent && bOwnsCombo)
+    if (ActiveAttack && bOwnsCombo)
     {
-        ActiveComboComponent->OnRecoveryCancel.Unbind();
+        ActiveAttack->OnRecoveryCancel.Unbind();
         if (AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(ActorInfo->AvatarActor.Get()))
         {
-            Avatar->GetActionTransition()->EndAction(EACT_Action::Attack);
+            Avatar->GetCombatState()->EndAction(EACT_Action::Attack);
         }
-        ActiveComboComponent->EndCombo();
+        ActiveAttack->EndCombo();
     }
 
     bOwnsCombo = false;
     ActiveMontage = nullptr;
-    ActiveComboComponent = nullptr;
-    bTransitionReached = false;
-    bCanCancelRecovery = false;
-
-    CloseTurnWindow();
+    ActiveAttack = nullptr;
 
     Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
-}
-
-bool UACT_GameplayAbility_Combo::StartTurnWindowEventTasks()
-{
-    const FGameplayTag OpenTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Attack.TurnWindow.Open"));
-    const FGameplayTag CloseTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Attack.TurnWindow.Close"));
-
-    UAbilityTask_WaitGameplayEvent* OpenTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, OpenTag, nullptr, false, true);
-    UAbilityTask_WaitGameplayEvent* CloseTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, CloseTag, nullptr, false, true);
-
-    if (!OpenTask || !CloseTask)
-    {
-        return false;
-    }
-
-    OpenTask->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Combo::HandleTurnWindowOpen);
-    CloseTask->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Combo::HandleTurnWindowClose);
-
-    OpenTask->ReadyForActivation();
-    CloseTask->ReadyForActivation();
-
-    return true;
-}
-
-void UACT_GameplayAbility_Combo::HandleTurnWindowOpen(FGameplayEventData Payload)
-{
-    AACT_CharacterBase* CharacterBase = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo());
-    UACT_AttackComponent* AttackComponent = CharacterBase ? CharacterBase->GetAttackComponent() : nullptr;
-    if (bEndingAbility || !bOwnsCombo || !IsValid(AttackComponent))
-    {
-        return;
-    }
-
-    TurnWindowComponent = AttackComponent;
-    AttackComponent->SetAttackTurnWindow(true);
-}
-
-void UACT_GameplayAbility_Combo::HandleTurnWindowClose(FGameplayEventData Payload)
-{
-    CloseTurnWindow();
-}
-
-void UACT_GameplayAbility_Combo::CloseTurnWindow()
-{
-    if (UACT_AttackComponent* AttackComponent = TurnWindowComponent.Get())
-    {
-        AttackComponent->SetAttackTurnWindow(false);
-    }
-
-    TurnWindowComponent.Reset();
 }
 
 void UACT_GameplayAbility_Combo::HandleMoveInput(FGameplayEventData Payload)
@@ -488,14 +394,14 @@ void UACT_GameplayAbility_Combo::HandleMoveInput(FGameplayEventData Payload)
 
 void UACT_GameplayAbility_Combo::TryCancelForMovement()
 {
-    if (!IsActive() || bEndingAbility || !bCanCancelRecovery)
+    if (!IsActive() || bEndingAbility || !ActiveAttack || !ActiveAttack->OnRecoveryCancel.IsBound())
     {
         return;
     }
 
-    AACT_CharacterBase* CharacterBase = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo());
+    AACT_CharacterBase* CharacterBase = GetCombatAvatar();
 
-    if (!CharacterBase || !CharacterBase->HasMoveIntent() || !CharacterBase->GetActionTransition()->Allows(EACT_Action::Move))
+    if (!CharacterBase || !CharacterBase->HasMoveIntent() || !CharacterBase->GetCombatState()->Allows(EACT_Action::Move))
     {
         return;
     }
@@ -505,66 +411,15 @@ void UACT_GameplayAbility_Combo::TryCancelForMovement()
 
 void UACT_GameplayAbility_Combo::CancelRecovery()
 {
-    if (!IsActive() || bEndingAbility || !bCanCancelRecovery)
+    if (!IsActive() || bEndingAbility || !ActiveAttack || !ActiveAttack->OnRecoveryCancel.IsBound())
     {
         return;
     }
 
-    bCanCancelRecovery = false;
-    if (ActiveComboComponent && bOwnsCombo)
+    if (ActiveAttack && bOwnsCombo)
     {
-        ActiveComboComponent->StartResumeWindow();
+        ActiveAttack->StartResumeWindow();
     }
 
     EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, true);
-}
-
-bool UACT_GameplayAbility_Combo::StartHitWindowEventTasks()
-{
-    const FGameplayTag OpenTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Attack.HitWindow.Open"));
-    const FGameplayTag CloseTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Attack.HitWindow.Close"));
-    UAbilityTask_WaitGameplayEvent* OpenTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, OpenTag, nullptr, false, true);
-    UAbilityTask_WaitGameplayEvent* CloseTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, CloseTag, nullptr, false, true);
-    if (!OpenTask || !CloseTask)
-    {
-        return false;
-    }
-
-    OpenTask->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Combo::HandleHitWindowOpen);
-    CloseTask->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Combo::HandleHitWindowClose);
-    OpenTask->ReadyForActivation();
-    CloseTask->ReadyForActivation();
-    return true;
-}
-
-void UACT_GameplayAbility_Combo::HandleHitWindowOpen(FGameplayEventData Payload)
-{
-    if (bEndingAbility || !bOwnsCombo || ActiveHitWeapon.IsValid())
-    {
-        return;
-    }
-
-    AACT_CharacterBase* Character = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo());
-    UACT_EquipmentComponent* Equipment = Character ? Character->GetEquipmentComponent() : nullptr;
-    AACT_Weapon* Weapon = Equipment ? Equipment->GetEquippedWeapon() : nullptr;
-    if (IsValid(Weapon))
-    {
-        ActiveHitWeapon = Weapon;
-        Weapon->StartHitDetection();
-    }
-}
-
-void UACT_GameplayAbility_Combo::HandleHitWindowClose(FGameplayEventData Payload)
-{
-    StopWeaponHitDetection();
-}
-
-void UACT_GameplayAbility_Combo::StopWeaponHitDetection()
-{
-    if (AACT_Weapon* Weapon = ActiveHitWeapon.Get())
-    {
-        Weapon->StopHitDetection();
-    }
-
-    ActiveHitWeapon.Reset();
 }

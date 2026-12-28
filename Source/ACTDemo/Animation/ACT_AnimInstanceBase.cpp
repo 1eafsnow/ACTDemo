@@ -1,7 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
-
 #include "Animation/ACT_AnimInstanceBase.h"
+#include "Combat/ACT_GameplayTags.h"
 #include "AbilitySystemComponent.h"
 #include "Character/ACT_CharacterBase.h"
 #include "Weapon/ACT_EquipmentComponent.h"
@@ -43,7 +43,7 @@ void UACT_AnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
     if (const AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(OwnerCharacter))
     {
         const UAbilitySystemComponent* ASC = Avatar->GetAbilitySystemComponent();
-        static const FGameplayTag DefendingTag = FGameplayTag::RequestGameplayTag(TEXT("State.Defending"));
+        static const FGameplayTag DefendingTag = ACTTags::State_Defending;
         bIsDefending = ASC && ASC->HasMatchingGameplayTag(DefendingTag);
         const UACT_EquipmentComponent* Equipment = Avatar->GetEquipmentComponent();
         const UACT_WeaponData* Weapon = Equipment ? Equipment->GetWeaponData() : nullptr;
@@ -51,7 +51,7 @@ void UACT_AnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
         {
             DefenseDatabase = Weapon->DefenseDatabase;
             // State.Defending may outlive blocking while the exit montage finishes.
-            static const FGameplayTag BlockingTag = FGameplayTag::RequestGameplayTag(TEXT("State.Blocking"));
+            static const FGameplayTag BlockingTag = ACTTags::State_Blocking;
             bUseDefenseLocomotion = bIsDefending && ASC->HasMatchingGameplayTag(BlockingTag)
                 && Movement->IsMovingOnGround() && Weapon->bCanDefend
                 && IsValid(Equipment->GetEquippedWeapon()) && IsValid(DefenseDatabase.Get());

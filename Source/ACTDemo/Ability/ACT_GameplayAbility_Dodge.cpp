@@ -1,22 +1,22 @@
 #include "Ability/ACT_GameplayAbility_Dodge.h"
+#include "Combat/ACT_GameplayTags.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimMontage.h"
-#include "Combat/ACT_ActionTransitionComponent.h"
+#include "Combat/ACT_CombatStateComponent.h"
 #include "Combat/ACT_CombatInputComponent.h"
 #include "Character/ACT_CharacterBase.h"
-#include "Combo/ACT_ComboComponent.h"
+#include "Combat/ACT_AttackComponent.h"
 #include "Ability/ACT_GameplayAbility_Combo.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
 UACT_GameplayAbility_Dodge::UACT_GameplayAbility_Dodge()
 {
-    InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-    SetAssetTags(FGameplayTagContainer(FGameplayTag::RequestGameplayTag(TEXT("Ability.Dodge"))));
-    ActivationOwnedTags.AddTag(FGameplayTag::RequestGameplayTag(TEXT("State.Dodging")));
-    BlockAbilitiesWithTag.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend")));
-    BlockAbilitiesWithTag.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Ability.Attack.Combo")));
+    SetAssetTags(FGameplayTagContainer(ACTTags::Ability_Dodge));
+    ActivationOwnedTags.AddTag(ACTTags::State_Dodging);
+    BlockAbilitiesWithTag.AddTag(ACTTags::Ability_Defend);
+    BlockAbilitiesWithTag.AddTag(ACTTags::Ability_Attack_Combo);
 }
 
 bool UACT_GameplayAbility_Dodge::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags, const FGameplayTagContainer* TargetTags, FGameplayTagContainer* OptionalRelevantTags) const
@@ -32,8 +32,8 @@ bool UACT_GameplayAbility_Dodge::CanActivateAbility(const FGameplayAbilitySpecHa
         return false;
     }
 
-    const UACT_ComboComponent* Combo = Avatar->FindComponentByClass<UACT_ComboComponent>();
-    return Avatar->GetActionTransition()->Allows(EACT_Action::Dodge)
+    const UACT_AttackComponent* Combo = Avatar->GetAttackComponent();
+    return Avatar->GetCombatState()->CanDodge()
         && (!Combo || !Combo->IsComboActive() || Combo->OnRecoveryCancel.IsBound());
 }
 
@@ -73,12 +73,11 @@ void UACT_GameplayAbility_Dodge::ActivateAbility(const FGameplayAbilitySpecHandl
         return;
     }
 
-    UAbilityTask_WaitGameplayEvent* Window = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, FGameplayTag::RequestGameplayTag(TEXT("Event.Dodge.Invincible")), nullptr, false, false);
-    UAbilityTask_WaitGameplayEvent* Recovery = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, FGameplayTag::RequestGameplayTag(TEXT("Event.Dodge.Recovery")), nullptr, true, true);
-    UAbilityTask_WaitGameplayEvent* Move = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, FGameplayTag::RequestGameplayTag(TEXT("Event.Move.Input")), nullptr, false, true);
-    UAbilityTask_WaitGameplayEvent* CancelTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(
-        this, FGameplayTag::RequestGameplayTag(TEXT("Event.Cancel")), nullptr, false, false);
-    UAbilityTask_PlayMontageAndWait* Playback = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, Montage);
+    UAbilityTask_WaitGameplayEvent* Window = WatchEvent(ACTTags::Event_Dodge_Invincible, false, false);
+    UAbilityTask_WaitGameplayEvent* Recovery = WatchEvent(ACTTags::Event_Dodge_Recovery, true, true);
+    UAbilityTask_WaitGameplayEvent* Move = WatchEvent(ACTTags::Event_Move_Input, true, false);
+    UAbilityTask_WaitGameplayEvent* CancelTask = WatchEvent(ACTTags::Event_Cancel, false, false);
+    UAbilityTask_PlayMontageAndWait* Playback = CreatePlayback(Montage);
     if (!CancelTask || !Window || !Recovery || !Move || !Playback || !CommitAbility(Handle, ActorInfo, ActivationInfo))
     {
         InterruptDodge();
@@ -86,7 +85,7 @@ void UACT_GameplayAbility_Dodge::ActivateAbility(const FGameplayAbilitySpecHandl
     }
 
     // Keep the attack intact if the dodge montage or ability cost is unavailable.
-    if (UACT_ComboComponent* Combo = Avatar->FindComponentByClass<UACT_ComboComponent>())
+    if (UACT_AttackComponent* Combo = Avatar->GetAttackComponent())
     {
         FSimpleDelegate CancelAttack = Combo->OnRecoveryCancel;
         CancelAttack.ExecuteIfBound();
@@ -96,10 +95,10 @@ void UACT_GameplayAbility_Dodge::ActivateAbility(const FGameplayAbilitySpecHandl
         }
     }
 
-    FGameplayTagContainer DefenseTags(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend")));
+    FGameplayTagContainer DefenseTags(ACTTags::Ability_Defend);
     GetAbilitySystemComponentFromActorInfo()->CancelAbilities(&DefenseTags, nullptr, this);
 
-    Avatar->GetActionTransition()->BeginAction(EACT_Action::Dodge);
+    Avatar->GetCombatState()->BeginAction(EACT_Action::Dodge);
     CancelTask->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Dodge::HandleRecoveryInput);
     CancelTask->ReadyForActivation();
     Window->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Dodge::HandleWindow);
@@ -125,7 +124,7 @@ void UACT_GameplayAbility_Dodge::HandleWindow(FGameplayEventData Payload)
 {
     if (!bEndingDodge && IsActive())
     {
-        SetInvincible(Payload.EventTag == FGameplayTag::RequestGameplayTag(TEXT("Event.Dodge.Invincible.Open")));
+        SetInvincible(Payload.EventTag == ACTTags::Event_Dodge_Invincible_Open);
     }
 }
 
@@ -136,25 +135,25 @@ void UACT_GameplayAbility_Dodge::HandleRecoveryInput(FGameplayEventData Payload)
         return;
     }
 
-    AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo());
+    AACT_CharacterBase* Avatar = GetCombatAvatar();
     if (!Avatar)
     {
         return;
     }
 
-    UACT_ActionTransitionComponent* Rules = Avatar->GetActionTransition();
-    if (Payload.EventTag == FGameplayTag::RequestGameplayTag(TEXT("Event.Dodge.Recovery")))
+    UACT_CombatStateComponent* Rules = Avatar->GetCombatState();
+    if (Payload.EventTag == ACTTags::Event_Dodge_Recovery)
     {
         Rules->OpenRecovery();
     }
-    else if (Payload.EventTag != FGameplayTag::RequestGameplayTag(TEXT("Event.Move.Input"))
+    else if (Payload.EventTag != ACTTags::Event_Move_Input
         && !Rules->ApplyWindow(Payload.EventTag))
     {
         return;
     }
 
     // Once GAS releases the group block, each ability still checks its own channel.
-    if (!bInRecovery && (Rules->Allows(EACT_Action::Attack) || Rules->Allows(EACT_Action::Defend)))
+    if (!bInRecovery && (Rules->CanAttack() || Rules->CanDefend()))
     {
         bInRecovery = true;
         SetShouldBlockOtherAbilities(false);
@@ -191,7 +190,7 @@ void UACT_GameplayAbility_Dodge::SetInvincible(bool bEnabled)
     bOwnsInvincibility = bEnabled;
     if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
     {
-        const FGameplayTag Tag = FGameplayTag::RequestGameplayTag(TEXT("State.Invincible"));
+        const FGameplayTag Tag = ACTTags::State_Invincible;
         if (bEnabled)
         {
             ASC->AddLooseGameplayTag(Tag);
@@ -207,7 +206,7 @@ void UACT_GameplayAbility_Dodge::CompleteDodge()
 {
     if (IsActive() && !bEndingDodge)
     {
-        TWeakObjectPtr<AACT_CharacterBase> Avatar = Cast<AACT_CharacterBase>(GetAvatarActorFromActorInfo());
+        TWeakObjectPtr<AACT_CharacterBase> Avatar = GetCombatAvatar();
         EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
         if (Avatar.IsValid())
         {
@@ -243,7 +242,7 @@ void UACT_GameplayAbility_Dodge::EndAbility(const FGameplayAbilitySpecHandle Han
     SetInvincible(false);
     if (AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(ActorInfo->AvatarActor.Get()))
     {
-        Avatar->GetActionTransition()->EndAction(EACT_Action::Dodge);
+        Avatar->GetCombatState()->EndAction(EACT_Action::Dodge);
     }
     Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }

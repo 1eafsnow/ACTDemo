@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/EngineTypes.h"
-#include "ACT_HitInfo.generated.h"
+#include "ACT_CombatTypes.generated.h"
 
 class AACT_Weapon;
 
@@ -25,4 +25,32 @@ struct FACT_HitInfo
 
     UPROPERTY(BlueprintReadOnly, Category = "Hit")
     float Damage = 0.0f;
+};
+
+UENUM(BlueprintType)
+enum class EACT_DefenseResult : uint8
+{
+    None,
+    Blocked
+};
+
+USTRUCT(BlueprintType)
+struct FACT_DefenseResult
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Defense")
+    EACT_DefenseResult Result = EACT_DefenseResult::None;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Defense")
+    float FinalDamage = 0.0f;
+};
+
+enum class EACT_Action : uint8
+{
+    None,
+    Attack,
+    Dodge,
+    Defend,
+    Move
 };

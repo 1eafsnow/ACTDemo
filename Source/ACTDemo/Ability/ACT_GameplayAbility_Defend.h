@@ -3,13 +3,13 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Abilities/GameplayAbility.h"
+#include "Ability/ACT_GameplayAbilityBase.h"
 #include "ACT_GameplayAbility_Defend.generated.h"
 
 class UAnimMontage;
 
 UCLASS()
-class ACTDEMO_API UACT_GameplayAbility_Defend : public UGameplayAbility
+class ACTDEMO_API UACT_GameplayAbility_Defend : public UACT_GameplayAbilityBase
 {
     GENERATED_BODY()
 

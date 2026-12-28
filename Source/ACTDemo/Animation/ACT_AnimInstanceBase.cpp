@@ -50,9 +50,10 @@ void UACT_AnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
         if (Weapon)
         {
             DefenseDatabase = Weapon->DefenseDatabase;
-            // State.Defending may outlive blocking while the exit montage finishes.
-            static const FGameplayTag BlockingTag = ACTTags::State_Blocking;
-            bUseDefenseLocomotion = bIsDefending && ASC->HasMatchingGameplayTag(BlockingTag)
+            // Keep the guard pose under the montage without granting damage reduction.
+            bUseDefenseLocomotion = bIsDefending
+                && (ASC->HasMatchingGameplayTag(ACTTags::State_Blocking)
+                    || ASC->HasMatchingGameplayTag(ACTTags::State_Staggered_PerfectBlock))
                 && Movement->IsMovingOnGround() && Weapon->bCanDefend
                 && IsValid(Equipment->GetEquippedWeapon()) && IsValid(DefenseDatabase.Get());
         }

@@ -151,7 +151,7 @@ void UACT_GameplayAbility_Defend::ReactToBlock(FGameplayEventData Payload)
                 Ended.BindUObject(this, &UACT_GameplayAbility_Defend::OnPerfectMontageEnded, ++PerfectPlaybackId);
                 Anim->Montage_SetEndDelegate(Ended, PerfectFeedback.Get());
 
-                GetAbilitySystemComponentFromActorInfo()->AddLooseGameplayTag(ACTTags::State_Staggered);
+                GetAbilitySystemComponentFromActorInfo()->AddLooseGameplayTag(ACTTags::State_Staggered_PerfectBlock);
                 Avatar->ConsumeMovementInputVector();
                 Avatar->GetCombatInput()->ClearPendingPress();
                 StopBlocking();
@@ -189,7 +189,7 @@ void UACT_GameplayAbility_Defend::OnPerfectMontageEnded(UAnimMontage* Montage, b
     }
 }
 
-void UACT_GameplayAbility_Defend::ClearPerfectBlock()
+void UACT_GameplayAbility_Defend::ClearPerfectBlock(bool bStopMontage)
 {
     if (!bPerfectLocked)
     {
@@ -200,13 +200,13 @@ void UACT_GameplayAbility_Defend::ClearPerfectBlock()
     UAnimMontage* Montage = PerfectFeedback.Get();
     PerfectFeedback.Reset();
     UAnimInstance* Anim = CurrentActorInfo ? CurrentActorInfo->GetAnimInstance() : nullptr;
-    if (Anim && Montage && Anim->Montage_IsActive(Montage))
+    if (bStopMontage && Anim && Montage && Anim->Montage_IsActive(Montage))
     {
         Anim->Montage_Stop(0.05f, Montage);
     }
     if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
     {
-        ASC->RemoveLooseGameplayTag(ACTTags::State_Staggered);
+        ASC->RemoveLooseGameplayTag(ACTTags::State_Staggered_PerfectBlock);
     }
 }
 
@@ -217,7 +217,9 @@ void UACT_GameplayAbility_Defend::RecoverPerfectBlock()
         return;
     }
 
-    ClearPerfectBlock();
+    // The notify unlocks actions. Only a held guard cuts the montage short.
+    TWeakObjectPtr<UAnimMontage> RecoveryMontage = PerfectFeedback;
+    ClearPerfectBlock(false);
     if (!IsActive() || bEndingGuard)
     {
         return;
@@ -244,6 +246,12 @@ void UACT_GameplayAbility_Defend::RecoverPerfectBlock()
     Avatar->SetDefenseMovement(true);
     bBlocking = true;
     GetAbilitySystemComponentFromActorInfo()->AddLooseGameplayTag(ACTTags::State_Blocking);
+
+    UAnimInstance* Anim = CurrentActorInfo ? CurrentActorInfo->GetAnimInstance() : nullptr;
+    if (Anim && RecoveryMontage.IsValid() && Anim->Montage_IsActive(RecoveryMontage.Get()))
+    {
+        Anim->Montage_Stop(0.0f, RecoveryMontage.Get());
+    }
 }
 
 void UACT_GameplayAbility_Defend::StopBlocking()
@@ -295,7 +303,7 @@ void UACT_GameplayAbility_Defend::EndAbility(const FGameplayAbilitySpecHandle Ha
         return;
     }
     bEndingGuard = true;
-    ClearPerfectBlock();
+    ClearPerfectBlock(true);
     StopBlocking();
     if (AACT_CharacterBase* Avatar = ActorInfo ? Cast<AACT_CharacterBase>(ActorInfo->AvatarActor.Get()) : nullptr)
     {

@@ -39,7 +39,7 @@ private:
 
     void OnPerfectMontageEnded(UAnimMontage* Montage, bool bInterrupted, uint32 PlaybackId);
     void RecoverPerfectBlock();
-    void ClearPerfectBlock();
+    void ClearPerfectBlock(bool bStopMontage);
     void StopBlocking();
 
     UPROPERTY(Transient)

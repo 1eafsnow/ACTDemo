@@ -23,7 +23,8 @@ public class ACTDemo : ModuleRules
             "PoseSearch",
             "AIModule",
             "NavigationSystem",
-            "UMG"
+            "UMG",
+            "Niagara"
         });
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });

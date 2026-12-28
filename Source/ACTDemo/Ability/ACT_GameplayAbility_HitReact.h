@@ -6,10 +6,13 @@
 #include "Ability/ACT_GameplayAbilityBase.h"
 #include "ACT_GameplayAbility_HitReact.generated.h"
 
+class AACT_CharacterBase;
 class UAnimMontage;
+class UNiagaraSystem;
+class USoundBase;
 
 /**
- * Plays a hit reaction montage.
+ * Handles normal hit reactions and terminal death presentation.
  */
 UCLASS()
 class ACTDEMO_API UACT_GameplayAbility_HitReact : public UACT_GameplayAbilityBase
@@ -26,7 +29,43 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Hit Reaction")
     TObjectPtr<UAnimMontage> HitReactMontage;
 
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Death")
+    TObjectPtr<UAnimMontage> DeathMontage;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Death", meta = (ClampMin = "0.1"))
+    float DeathPlayRate = 1.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Death")
+    bool bHoldDeathPose = true;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Death")
+    TObjectPtr<UNiagaraSystem> DeathEffect;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Death")
+    FName DeathEffectSocket = NAME_None;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Death")
+    FVector DeathEffectOffset = FVector::ZeroVector;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Death")
+    TObjectPtr<USoundBase> DeathSound;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Death")
+    bool bIgnorePawnCollisionOnDeath = true;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Death")
+    bool bRagdollIfMissingMontage = true;
+
+    UFUNCTION(BlueprintImplementableEvent, Category = "Death")
+    void OnDeathStarted(const FGameplayEventData& DeathData);
+
 private:
+    void RegisterReactionTriggers();
+    virtual void PostLoad() override;
+    void PlayDeath(AACT_CharacterBase* Avatar, const FGameplayEventData& DeathData);
+
+    bool bDeathPresented = false;
+
     UFUNCTION()
     void HandleMontageCompleted();
 

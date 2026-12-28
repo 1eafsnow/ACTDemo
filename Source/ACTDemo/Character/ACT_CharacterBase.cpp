@@ -124,8 +124,19 @@ bool AACT_CharacterBase::TryActivateAbilityByTag(FGameplayTag AbilityTag)
     return AbilitySystemComponent->ActivateCombatAbility(AbilityTag);
 }
 
+static bool IsDeadLockTarget(AActor* Actor)
+{
+    const UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Actor);
+    return ASC && ASC->HasMatchingGameplayTag(ACTTags::State_Dead);
+}
+
 void AACT_CharacterBase::ToggleTargetLock()
 {
+    if (IsDeadLockTarget(this))
+    {
+        return;
+    }
+
     if (bHadLockTarget)
     {
         UnlockTarget();
@@ -186,7 +197,7 @@ AActor* AACT_CharacterBase::FindLockTarget() const
     {
         ACharacter* Candidate = *It;
 
-        if (!IsValid(Candidate) || Candidate == this || !Candidate->ActorHasTag(LockTargetTag))
+        if (!IsValid(Candidate) || Candidate == this || !Candidate->ActorHasTag(LockTargetTag) || IsDeadLockTarget(Candidate))
         {
             continue;
         }
@@ -217,7 +228,7 @@ void AACT_CharacterBase::UpdateTargetLock(float DeltaTime)
 {
     AActor* Target = LockTarget.Get();
 
-    if (!IsValid(Target) || !Controller || FVector::DistSquared(GetActorLocation(), Target->GetActorLocation()) > FMath::Square(LockBreakDistance))
+    if (!IsValid(Target) || IsDeadLockTarget(Target) || !Controller || FVector::DistSquared(GetActorLocation(), Target->GetActorLocation()) > FMath::Square(LockBreakDistance))
     {
         UnlockTarget();
         return;

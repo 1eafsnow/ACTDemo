@@ -20,7 +20,9 @@ public class ACTDemo : ModuleRules
             "GameplayAbilities",
             "GameplayTags",
 			"GameplayTasks",
-            "PoseSearch"
+            "PoseSearch",
+            "AIModule",
+            "NavigationSystem"
         });
 
 		PrivateDependencyModuleNames.AddRange(new string[] {  });

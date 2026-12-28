@@ -2,6 +2,8 @@
 
 
 #include "Character/ACT_CharacterBase.h"
+#include "Combat/ACT_ActionTransitionComponent.h"
+#include "Combat/ACT_CombatInputComponent.h"
 #include "Combat/ACT_AttackComponent.h"
 #include "Debug/ACT_Debug.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -31,6 +33,8 @@ AACT_CharacterBase::AACT_CharacterBase()
     GetCharacterMovement()->bOrientRotationToMovement = true;
     GetCharacterMovement()->RotationRate = FRotator(0.0f, 540.0f, 0.0f);
 
+    CombatInput = CreateDefaultSubobject<UACT_CombatInputComponent>(TEXT("CombatInput"));
+    ActionTransition = CreateDefaultSubobject<UACT_ActionTransitionComponent>(TEXT("ActionTransition"));
     AbilitySystemComponent = CreateDefaultSubobject<UACT_AbilitySystemComponent>(TEXT("AbilitySystemComponent"));
     AttackComponent = CreateDefaultSubobject<UACT_AttackComponent>(TEXT("AttackComponent"));
     ComboComponent = CreateDefaultSubobject<UACT_ComboComponent>(TEXT("ComboComponent"));

@@ -13,5 +13,10 @@ UCLASS()
 class ACTDEMO_API AACT_EnemyCharacter : public AACT_CharacterBase
 {
 	GENERATED_BODY()
-	
+
+public:
+    AACT_EnemyCharacter();
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AI")
+    TObjectPtr<class UACT_AICombatComponent> AICombat;
 };

@@ -6,6 +6,7 @@
 #include "Animation/AnimMontage.h"
 #include "Combat/ACT_DefenseComponent.h"
 #include "Combo/ACT_ComboComponent.h"
+#include "Combat/ACT_ActionTransitionComponent.h"
 #include "Character/ACT_CharacterBase.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Weapon/ACT_WeaponData.h"
@@ -33,7 +34,8 @@ bool UACT_GameplayAbility_Defend::CanActivateAbility(const FGameplayAbilitySpecH
     }
 
     const UACT_ComboComponent* Combo = Avatar->FindComponentByClass<UACT_ComboComponent>();
-    return !Combo || !Combo->IsComboActive() || Combo->OnRecoveryCancel.IsBound();
+    return Avatar->GetActionTransition()->Allows(EACT_Action::Defend)
+        && (!Combo || !Combo->IsComboActive() || Combo->OnRecoveryCancel.IsBound());
 }
 
 void UACT_GameplayAbility_Defend::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)

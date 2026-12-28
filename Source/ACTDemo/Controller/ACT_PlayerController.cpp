@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "Controller/ACT_PlayerController.h"
+#include "UI/ACT_PlayerStatusWidget.h"
 #include "Combat/ACT_GameplayTags.h"
 #include "Character/ACT_CharacterBase.h"
 #include "Combat/ACT_CombatInputComponent.h"
@@ -14,6 +15,8 @@
 void AACT_PlayerController::BeginPlay()
 {
     Super::BeginPlay();
+    bStatusReady = true;
+    RefreshStatusWidget();
 
     ULocalPlayer* LocalPlayer = GetLocalPlayer();
     if (!LocalPlayer || !InputMappingContext)
@@ -29,8 +32,53 @@ void AACT_PlayerController::BeginPlay()
     }
 }
 
+void AACT_PlayerController::SetPawn(APawn* InPawn)
+{
+    Super::SetPawn(InPawn);
+    if (bStatusReady)
+    {
+        RefreshStatusWidget();
+    }
+}
+
+void AACT_PlayerController::RefreshStatusWidget()
+{
+    if (!IsLocalPlayerController() || GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+    AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetPawn());
+    if (!Avatar)
+    {
+        if (PlayerStatusWidget)
+        {
+            PlayerStatusWidget->UnbindAbilitySystem();
+        }
+        return;
+    }
+    if (!PlayerStatusWidget)
+    {
+        UClass* WidgetType = PlayerStatusWidgetClass ? PlayerStatusWidgetClass.Get() : UACT_PlayerStatusWidget::StaticClass();
+        PlayerStatusWidget = CreateWidget<UACT_PlayerStatusWidget>(this, WidgetType);
+        if (!PlayerStatusWidget)
+        {
+            return;
+        }
+        PlayerStatusWidget->AddToPlayerScreen();
+    }
+    PlayerStatusWidget->BindAbilitySystem(Avatar->GetAbilitySystemComponent());
+}
+
 void AACT_PlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    bStatusReady = false;
+    if (PlayerStatusWidget)
+    {
+        PlayerStatusWidget->UnbindAbilitySystem();
+        PlayerStatusWidget->RemoveFromParent();
+        PlayerStatusWidget = nullptr;
+    }
+
     ULocalPlayer* LocalPlayer = GetLocalPlayer();
 
     if (LocalPlayer && InputMappingContext)

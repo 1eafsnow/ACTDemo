@@ -7,6 +7,7 @@
 #include "GameplayTagContainer.h"
 #include "ACT_PlayerController.generated.h"
 
+class UACT_PlayerStatusWidget;
 class UInputAction;
 class UInputMappingContext;
 struct FInputActionValue;
@@ -19,7 +20,13 @@ class ACTDEMO_API AACT_PlayerController : public APlayerController
 {
 	GENERATED_BODY()
 
+public:
+    virtual void SetPawn(APawn* InPawn) override;
+
 protected:
+    UPROPERTY(EditDefaultsOnly, Category = "UI")
+    TSubclassOf<UACT_PlayerStatusWidget> PlayerStatusWidgetClass;
+
     virtual void BeginPlay() override;
 
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -61,6 +68,13 @@ protected:
     TObjectPtr<UInputAction> DefendAction;
 
 private:
+    void RefreshStatusWidget();
+
+    UPROPERTY(Transient)
+    TObjectPtr<UACT_PlayerStatusWidget> PlayerStatusWidget;
+
+    bool bStatusReady = false;
+
     void StartDefend();
     void ReleaseDefend();
     TWeakObjectPtr<class AACT_CharacterBase> DefenseInputOwner;

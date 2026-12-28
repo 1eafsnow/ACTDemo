@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "TimerManager.h"
 #include "Character/ACT_CharacterBase.h"
 #include "ACT_EnemyCharacter.generated.h"
 
@@ -19,4 +20,21 @@ public:
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AI")
     TObjectPtr<class UACT_AICombatComponent> AICombat;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "UI")
+    TObjectPtr<class UWidgetComponent> StatusWidgetComponent;
+
+protected:
+    virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+    UPROPERTY(EditDefaultsOnly, Category = "UI", meta = (ClampMin = "0", Units = "cm"))
+    float StatusMaxDistance = 2500.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "UI")
+    bool bHideFullHealth = false;
+
+private:
+    void UpdateStatusVisibility();
+    FTimerHandle StatusVisibilityTimer;
 };

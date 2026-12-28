@@ -1,11 +1,12 @@
 #include "Controller/ACT_AIController.h"
+#include "Combat/ACT_CombatStateComponent.h"
+#include "Character/ACT_CharacterBase.h"
 #include "AI/ACT_AICombatComponent.h"
 #include "Ability/ACT_AttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "BrainComponent.h"
-#include "Character/ACT_CharacterBase.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Perception/AIPerceptionComponent.h"
@@ -97,6 +98,12 @@ void AACT_AIController::UpdateCombat()
         return;
     }
 
+    const AACT_CharacterBase* Fighter = Cast<AACT_CharacterBase>(Unit);
+    if (Fighter && Fighter->GetCombatState()->IsLocked())
+    {
+        StopMovement();
+        return;
+    }
     Combat->UpdateCooldown();
     const double Now = GetWorld()->GetTimeSeconds();
     const double Leash = Combat->MaxChaseDistance;

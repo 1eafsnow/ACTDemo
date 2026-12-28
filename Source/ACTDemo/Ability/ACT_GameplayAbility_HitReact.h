@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Abilities/GameplayAbility.h"
+#include "Ability/ACT_GameplayAbilityBase.h"
 #include "ACT_GameplayAbility_HitReact.generated.h"
 
 class UAnimMontage;
@@ -12,10 +12,10 @@ class UAnimMontage;
  * Plays a hit reaction montage.
  */
 UCLASS()
-class ACTDEMO_API UACT_GameplayAbility_HitReact : public UGameplayAbility
+class ACTDEMO_API UACT_GameplayAbility_HitReact : public UACT_GameplayAbilityBase
 {
 	GENERATED_BODY()
-	
+
 public:
     UACT_GameplayAbility_HitReact();
 

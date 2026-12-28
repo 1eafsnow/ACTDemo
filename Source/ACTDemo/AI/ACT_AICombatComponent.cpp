@@ -1,11 +1,11 @@
 #include "AI/ACT_AICombatComponent.h"
+#include "Combat/ACT_GameplayTags.h"
 #include "Combat/ACT_AttackComponent.h"
-#include "Combo/ACT_ComboComponent.h"
 #include "Engine/World.h"
 
 bool UACT_AICombatComponent::IsAttacking() const
 {
-    const UACT_ComboComponent* Combo = GetOwner()->FindComponentByClass<UACT_ComboComponent>();
+    const UACT_AttackComponent* Combo = GetOwner()->FindComponentByClass<UACT_AttackComponent>();
     return Combo && Combo->IsComboActive();
 }
 
@@ -38,7 +38,7 @@ bool UACT_AICombatComponent::TryAttack(AActor* Target)
     }
 
     UACT_AttackComponent* Attack = GetOwner()->FindComponentByClass<UACT_AttackComponent>();
-    if (!Attack || !Attack->RequestLightAttackInDirection(FGameplayTag::RequestGameplayTag(TEXT("Ability.Attack.Combo")), FGameplayTag::RequestGameplayTag(TEXT("Input.Attack.Light")), Direction) || !IsAttacking())
+    if (!Attack || !Attack->RequestLightAttackInDirection(ACTTags::Ability_Attack_Combo, ACTTags::Input_Attack_Light, Direction) || !IsAttacking())
     {
         return false;
     }

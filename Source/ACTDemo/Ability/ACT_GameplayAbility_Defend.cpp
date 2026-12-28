@@ -1,12 +1,13 @@
 #include "Ability/ACT_GameplayAbility_Defend.h"
+#include "Combat/ACT_GameplayTags.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
-#include "Combat/ACT_DefenseComponent.h"
-#include "Combo/ACT_ComboComponent.h"
-#include "Combat/ACT_ActionTransitionComponent.h"
+#include "Combat/ACT_DamageComponent.h"
+#include "Combat/ACT_AttackComponent.h"
+#include "Combat/ACT_CombatStateComponent.h"
 #include "Character/ACT_CharacterBase.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Weapon/ACT_WeaponData.h"
@@ -14,9 +15,8 @@
 
 UACT_GameplayAbility_Defend::UACT_GameplayAbility_Defend()
 {
-    InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-    SetAssetTags(FGameplayTagContainer(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend"))));
-    ActivationOwnedTags.AddTag(FGameplayTag::RequestGameplayTag(TEXT("State.Defending")));
+    SetAssetTags(FGameplayTagContainer(ACTTags::Ability_Defend));
+    ActivationOwnedTags.AddTag(ACTTags::State_Defending);
 }
 
 bool UACT_GameplayAbility_Defend::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags, const FGameplayTagContainer* TargetTags, FGameplayTagContainer* OptionalRelevantTags) const
@@ -27,14 +27,14 @@ bool UACT_GameplayAbility_Defend::CanActivateAbility(const FGameplayAbilitySpecH
     }
 
     const AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(ActorInfo->AvatarActor.Get());
-    const UACT_DefenseComponent* Defense = Avatar ? Avatar->FindComponentByClass<UACT_DefenseComponent>() : nullptr;
+    const UACT_DamageComponent* Defense = Avatar ? Avatar->GetDamageComponent() : nullptr;
     if (!Defense || !Defense->GetGuardWeapon() || !Avatar->GetCharacterMovement()->IsMovingOnGround())
     {
         return false;
     }
 
-    const UACT_ComboComponent* Combo = Avatar->FindComponentByClass<UACT_ComboComponent>();
-    return Avatar->GetActionTransition()->Allows(EACT_Action::Defend)
+    const UACT_AttackComponent* Combo = Avatar->GetAttackComponent();
+    return Avatar->GetCombatState()->CanDefend()
         && (!Combo || !Combo->IsComboActive() || Combo->OnRecoveryCancel.IsBound());
 }
 
@@ -48,9 +48,9 @@ void UACT_GameplayAbility_Defend::ActivateAbility(const FGameplayAbilitySpecHand
     }
 
     AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(ActorInfo->AvatarActor.Get());
-    UACT_DefenseComponent* Defense = Avatar ? Avatar->FindComponentByClass<UACT_DefenseComponent>() : nullptr;
+    UACT_DamageComponent* Defense = Avatar ? Avatar->GetDamageComponent() : nullptr;
     UACT_WeaponData* Data = Defense ? Defense->GetGuardWeapon() : nullptr;
-    UACT_ComboComponent* Combo = Avatar ? Avatar->FindComponentByClass<UACT_ComboComponent>() : nullptr;
+    UACT_AttackComponent* Combo = Avatar ? Avatar->GetAttackComponent() : nullptr;
     if (!Data || !Avatar->GetCharacterMovement()->IsMovingOnGround() || (Combo && Combo->IsComboActive() && !Combo->OnRecoveryCancel.IsBound()))
     {
         InterruptGuard();
@@ -65,8 +65,8 @@ void UACT_GameplayAbility_Defend::ActivateAbility(const FGameplayAbilitySpecHand
         UE_LOG(LogTemp, Warning, TEXT("%s has no defense database. Using normal locomotion."), *GetNameSafe(Data));
     }
 
-    UAbilityTask_WaitGameplayEvent* Release = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, FGameplayTag::RequestGameplayTag(TEXT("Event.Defend.Release")), nullptr, true, true);
-    UAbilityTask_WaitGameplayEvent* Block = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, FGameplayTag::RequestGameplayTag(TEXT("Event.Block.React")), nullptr, false, true);
+    UAbilityTask_WaitGameplayEvent* Release = WatchEvent(ACTTags::Event_Defend_Release, true, true);
+    UAbilityTask_WaitGameplayEvent* Block = WatchEvent(ACTTags::Event_Block_React, true, false);
     if (!Release || !Block || !CommitAbility(Handle, ActorInfo, ActivationInfo))
     {
         InterruptGuard();
@@ -95,7 +95,7 @@ void UACT_GameplayAbility_Defend::ActivateAbility(const FGameplayAbilitySpecHand
         Anim->Montage_Play(StartMontage, 1.0f, EMontagePlayReturnType::MontageLength, 0.0f, false);
     }
     bBlocking = true;
-    ActorInfo->AbilitySystemComponent->AddLooseGameplayTag(FGameplayTag::RequestGameplayTag(TEXT("State.Blocking")));
+    ActorInfo->AbilitySystemComponent->AddLooseGameplayTag(ACTTags::State_Blocking);
 }
 
 void UACT_GameplayAbility_Defend::ReleaseGuard(FGameplayEventData Payload)
@@ -111,7 +111,7 @@ void UACT_GameplayAbility_Defend::ReleaseGuard(FGameplayEventData Payload)
         return;
     }
 
-    UAbilityTask_PlayMontageAndWait* ExitTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, EndMontage);
+    UAbilityTask_PlayMontageAndWait* ExitTask = CreatePlayback(EndMontage);
     if (!ExitTask)
     {
         FinishGuard();
@@ -149,7 +149,7 @@ void UACT_GameplayAbility_Defend::StopBlocking()
     bBlocking = false;
     if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
     {
-        ASC->RemoveLooseGameplayTag(FGameplayTag::RequestGameplayTag(TEXT("State.Blocking")));
+        ASC->RemoveLooseGameplayTag(ACTTags::State_Blocking);
     }
     UAnimInstance* Anim = CurrentActorInfo->GetAnimInstance();
     if (Anim && StartMontage && Anim->Montage_IsActive(StartMontage))

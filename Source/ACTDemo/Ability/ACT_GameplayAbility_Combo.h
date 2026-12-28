@@ -3,12 +3,12 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Abilities/GameplayAbility.h"
+#include "Ability/ACT_GameplayAbilityBase.h"
 #include "GameplayTagContainer.h"
 #include "Combo/ACT_ComboData.h"
 #include "ACT_GameplayAbility_Combo.generated.h"
 
-class UACT_ComboComponent;
+class UACT_AttackComponent;
 class UACT_ComboData;
 class UAnimMontage;
 
@@ -16,7 +16,7 @@ class UAnimMontage;
  * Plays combo attacks from sections of one montage.
  */
 UCLASS()
-class ACTDEMO_API UACT_GameplayAbility_Combo : public UGameplayAbility
+class ACTDEMO_API UACT_GameplayAbility_Combo : public UACT_GameplayAbilityBase
 {
     GENERATED_BODY()
 
@@ -36,25 +36,15 @@ private:
     bool StartFirstAttack(const FACT_ComboNode& AttackNode);
     bool TransitionToAttack(const FACT_ComboNode& AttackNode);
     bool StartWindowEventTasks();
-    bool StartHitWindowEventTasks();
-    void StopWeaponHitDetection();
 
     UFUNCTION()
-    void HandleHitWindowOpen(FGameplayEventData Payload);
+    void HandleAttackEvent(FGameplayEventData Payload);
 
     UFUNCTION()
-    void HandleHitWindowClose(FGameplayEventData Payload);
-
-    TWeakObjectPtr<class AACT_Weapon> ActiveHitWeapon;
-
-    UFUNCTION()
-    void HandleWindowOpen(FGameplayEventData Payload);
+    void HandleComboEvent(FGameplayEventData Payload);
 
     UFUNCTION()
     void HandleTransition(FGameplayEventData Payload);
-
-    UFUNCTION()
-    void HandleWindowClose(FGameplayEventData Payload);
 
     UFUNCTION()
     void HandleMontageCompleted();
@@ -63,7 +53,7 @@ private:
     void HandleMontageCancelled();
 
     UPROPERTY(Transient)
-    TObjectPtr<UACT_ComboComponent> ActiveComboComponent;
+    TObjectPtr<UACT_AttackComponent> ActiveAttack;
 
     UPROPERTY(Transient)
     TObjectPtr<UAnimMontage> ActiveMontage;
@@ -74,26 +64,9 @@ private:
     void TryCommitBufferedInput();
 
     UFUNCTION()
-    void HandleComboInput(FGameplayEventData Payload);
-
-    bool bTransitionReached = false;
-
-    bool StartTurnWindowEventTasks();
-
-    UFUNCTION()
-    void HandleTurnWindowOpen(FGameplayEventData Payload);
-
-    UFUNCTION()
-    void HandleTurnWindowClose(FGameplayEventData Payload);
-
-    TWeakObjectPtr<class UACT_AttackComponent> TurnWindowComponent;
-    void CloseTurnWindow();
-
-    UFUNCTION()
     void HandleMoveInput(FGameplayEventData Payload);
 
     void TryCancelForMovement();
     void CancelRecovery();
 
-    bool bCanCancelRecovery = false;
 };

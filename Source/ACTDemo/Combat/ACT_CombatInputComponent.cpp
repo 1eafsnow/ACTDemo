@@ -1,8 +1,8 @@
 #include "Combat/ACT_CombatInputComponent.h"
-#include "Combat/ACT_ActionTransitionComponent.h"
+#include "Combat/ACT_GameplayTags.h"
+#include "Combat/ACT_CombatStateComponent.h"
 #include "Character/ACT_CharacterBase.h"
 #include "Combat/ACT_AttackComponent.h"
-#include "Combo/ACT_ComboComponent.h"
 #include "Engine/World.h"
 
 UACT_CombatInputComponent::UACT_CombatInputComponent()
@@ -41,11 +41,16 @@ void UACT_CombatInputComponent::SetDefenseHeld(bool bHeld)
     }
 }
 
-void UACT_CombatInputComponent::ResetInput()
+void UACT_CombatInputComponent::ClearPendingPress()
 {
     PendingAbility = FGameplayTag();
     AttackInput = FGameplayTag();
     bDodgeHeld = false;
+}
+
+void UACT_CombatInputComponent::ResetInput()
+{
+    ClearPendingPress();
     bDefenseHeld = false;
 }
 
@@ -58,16 +63,20 @@ bool UACT_CombatInputComponent::Flush(bool bDodgeOnly)
     }
 
     TGuardValue<bool> DispatchGuard(bDispatching, true);
-    const UACT_ActionTransitionComponent* Rules = Avatar->GetActionTransition();
+    const UACT_CombatStateComponent* Rules = Avatar->GetCombatState();
     if (!bDodgeHeld && GetWorld()->GetTimeSeconds() > ExpiresAt)
     {
         PendingAbility = FGameplayTag();
     }
 
+    if (Rules->IsLocked())
+    {
+        return false;
+    }
     if (PendingAbility.IsValid() && (!bDodgeOnly || !AttackInput.IsValid()))
     {
         const bool bAttack = AttackInput.IsValid();
-        const UACT_ComboComponent* Combo = Avatar->FindComponentByClass<UACT_ComboComponent>();
+        const UACT_AttackComponent* Combo = Avatar->GetAttackComponent();
         // An open combo input window may accept a press before the actual section jump.
         const bool bReady = bAttack && Combo && Combo->IsComboActive()
             ? Combo->IsInputWindowOpen()
@@ -86,9 +95,9 @@ bool UACT_CombatInputComponent::Flush(bool bDodgeOnly)
         }
     }
 
-    if (!bDodgeOnly && bDefenseHeld && Rules->Allows(EACT_Action::Defend))
+    if (!bDodgeOnly && bDefenseHeld && Rules->CanDefend())
     {
-        return Avatar->TryActivateAbilityByTag(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend")));
+        return Avatar->TryActivateAbilityByTag(ACTTags::Ability_Defend);
     }
     return false;
 }

@@ -1,22 +1,20 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
-
 #include "Character/ACT_CharacterBase.h"
-#include "Combat/ACT_ActionTransitionComponent.h"
+#include "Combat/ACT_GameplayTags.h"
+#include "Combat/ACT_CombatStateComponent.h"
 #include "Combat/ACT_CombatInputComponent.h"
 #include "Combat/ACT_AttackComponent.h"
 #include "Debug/ACT_Debug.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Ability/ACT_AbilitySystemComponent.h"
 #include "Abilities/GameplayAbility.h"
-#include "Combo/ACT_ComboComponent.h"
 #include "EngineUtils.h"
 #include "GameFramework/Controller.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "Weapon/ACT_EquipmentComponent.h"
 #include "Ability/ACT_AttributeSet.h"
-#include "Combat/ACT_HitReactionComponent.h"
-#include "Combat/ACT_DefenseComponent.h"
+#include "Combat/ACT_DamageComponent.h"
 
 // Sets default values
 AACT_CharacterBase::AACT_CharacterBase()
@@ -34,22 +32,20 @@ AACT_CharacterBase::AACT_CharacterBase()
     GetCharacterMovement()->RotationRate = FRotator(0.0f, 540.0f, 0.0f);
 
     CombatInput = CreateDefaultSubobject<UACT_CombatInputComponent>(TEXT("CombatInput"));
-    ActionTransition = CreateDefaultSubobject<UACT_ActionTransitionComponent>(TEXT("ActionTransition"));
+    CombatState = CreateDefaultSubobject<UACT_CombatStateComponent>(TEXT("CombatState"));
     AbilitySystemComponent = CreateDefaultSubobject<UACT_AbilitySystemComponent>(TEXT("AbilitySystemComponent"));
     AttackComponent = CreateDefaultSubobject<UACT_AttackComponent>(TEXT("AttackComponent"));
-    ComboComponent = CreateDefaultSubobject<UACT_ComboComponent>(TEXT("ComboComponent"));
     EquipmentComponent = CreateDefaultSubobject<UACT_EquipmentComponent>(TEXT("EquipmentComponent"));
 
     AttributeSet = CreateDefaultSubobject<UACT_AttributeSet>(TEXT("AttributeSet"));
-    DefenseComponent = CreateDefaultSubobject<UACT_DefenseComponent>(TEXT("DefenseComponent"));
-    HitReactionComponent = CreateDefaultSubobject<UACT_HitReactionComponent>(TEXT("HitReactionComponent"));
+    DamageComponent = CreateDefaultSubobject<UACT_DamageComponent>(TEXT("DamageComponent"));
 }
 
 // Called when the game starts or when spawned
 void AACT_CharacterBase::BeginPlay()
 {
 	Super::BeginPlay();
-	
+
     InitializeAbilityActorInfo();
     GrantDefaultAbilities();
 }
@@ -67,7 +63,7 @@ void AACT_CharacterBase::Tick(float DeltaTime)
 
 void AACT_CharacterBase::MoveInWorldDirection(FVector Direction, float Scale)
 {
-    if ((ComboComponent && ComboComponent->IsComboActive()) || (AbilitySystemComponent && AbilitySystemComponent->HasMatchingGameplayTag(FGameplayTag::RequestGameplayTag(TEXT("State.Dodging")))))
+    if (!CombatState->CanMove())
     {
         return;
     }
@@ -104,33 +100,28 @@ void AACT_CharacterBase::InitializeAbilityActorInfo()
 
 void AACT_CharacterBase::GrantDefaultAbilities()
 {
-    if (!HasAuthority() || !AbilitySystemComponent || bDefaultAbilitiesGranted)
+    AbilitySystemComponent->GrantDefaults(DefaultAbilities);
+}
+
+void AACT_CharacterBase::StopCombatForDeath()
+{
+    CombatInput->ResetInput();
+    AttackComponent->ClearResumeWindow();
+    AbilitySystemComponent->CancelAllAbilities();
+    AttackComponent->CloseAttackWindows();
+    ConsumeMovementInputVector();
+    SetMoveIntent(FVector::ZeroVector);
+    UnlockTarget();
+    if (Controller)
     {
-        return;
+        Controller->StopMovement();
     }
-
-    bDefaultAbilitiesGranted = true;
-
-    for (const TSubclassOf<UGameplayAbility>& AbilityClass : DefaultAbilities)
-    {
-        if (!AbilityClass)
-        {
-            UE_LOG(LogTemp, Warning, TEXT("%s has an empty default ability entry"), *GetNameSafe(this));
-            continue;
-        }
-
-        AbilitySystemComponent->GiveAbility(FGameplayAbilitySpec(AbilityClass, 1));
-    }
+    GetCharacterMovement()->StopMovementImmediately();
 }
 
 bool AACT_CharacterBase::TryActivateAbilityByTag(FGameplayTag AbilityTag)
 {
-    if (!AbilitySystemComponent || !AbilityTag.IsValid())
-    {
-        return false;
-    }
-
-    return AbilitySystemComponent->TryActivateAbilitiesByTag(FGameplayTagContainer(AbilityTag));
+    return AbilitySystemComponent->ActivateCombatAbility(AbilityTag);
 }
 
 void AACT_CharacterBase::ToggleTargetLock()
@@ -241,7 +232,7 @@ void AACT_CharacterBase::UpdateTargetLock(float DeltaTime)
     Controller->SetControlRotation(NewControlRotation);
 
     // Keep the camera tracking while preserving the sampled root motion direction.
-    if (AbilitySystemComponent && AbilitySystemComponent->HasMatchingGameplayTag(FGameplayTag::RequestGameplayTag(TEXT("State.Dodging"))))
+    if (!CombatState->CanRotate())
     {
         return;
     }
@@ -261,7 +252,7 @@ void AACT_CharacterBase::SetMoveIntent(const FVector& Direction)
     if (!bPreviouslyHadInput && HasMoveIntent())
     {
         FGameplayEventData EventData;
-        EventData.EventTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Move.Input"));
+        EventData.EventTag = ACTTags::Event_Move_Input;
         EventData.Instigator = this;
 
         UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(this, EventData.EventTag, EventData);
@@ -282,7 +273,7 @@ UACT_EquipmentComponent* AACT_CharacterBase::GetEquipmentComponent() const
 void AACT_CharacterBase::SetDefenseMovement(bool bEnabled)
 {
     UCharacterMovementComponent* Movement = GetCharacterMovement();
-    if (!Movement || !DefenseComponent || bDefenseMovement == bEnabled)
+    if (!Movement || !DamageComponent || bDefenseMovement == bEnabled)
     {
         return;
     }
@@ -291,7 +282,7 @@ void AACT_CharacterBase::SetDefenseMovement(bool bEnabled)
     if (bEnabled)
     {
         SavedWalkSpeed = Movement->MaxWalkSpeed;
-        Movement->MaxWalkSpeed = FMath::Min(SavedWalkSpeed, DefenseComponent->DefenseMoveSpeed);
+        Movement->MaxWalkSpeed = FMath::Min(SavedWalkSpeed, DamageComponent->DefenseMoveSpeed);
     }
     else
     {

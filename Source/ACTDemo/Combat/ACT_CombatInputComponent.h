@@ -18,6 +18,7 @@ public:
     void ReleaseDodge() { bDodgeHeld = false; }
     void SetDefenseHeld(bool bHeld);
     bool Flush(bool bDodgeOnly = false);
+    void ClearPendingPress();
     void ResetInput();
 
 private:

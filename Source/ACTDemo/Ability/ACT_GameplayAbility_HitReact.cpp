@@ -57,7 +57,6 @@ void UACT_GameplayAbility_HitReact::RegisterReactionTriggers()
     };
     AddTrigger(ACTTags::Event_Hit_React);
     AddTrigger(ACTTags::Event_Death);
-    AddTrigger(ACTTags::Event_Parried);
 }
 
 void UACT_GameplayAbility_HitReact::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
@@ -88,23 +87,6 @@ void UACT_GameplayAbility_HitReact::ActivateAbility(const FGameplayAbilitySpecHa
     }
 
     bDeathPresented = false;
-    if (TriggerEventData && TriggerEventData->EventTag == ACTTags::Event_Parried)
-    {
-        UAnimMontage* Recoil = ParriedMontage ? ParriedMontage.Get() : HitReactMontage.Get();
-        UAnimInstance* Anim = ActorInfo ? ActorInfo->GetAnimInstance() : nullptr;
-        if (Anim && Recoil)
-        {
-            const float Duration = FMath::Max(0.05f, TriggerEventData->EventMagnitude);
-            const float Rate = Recoil->GetPlayLength() / (Duration * FMath::Max(0.01f, Recoil->RateScale));
-            Anim->Montage_Play(Recoil, FMath::Max(0.01f, Rate));
-        }
-        // State.Staggered persists independently of montage interruptions and missing assets.
-        if (IsActive())
-        {
-            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-        }
-        return;
-    }
     if (!ActorInfo || !ActorInfo->AvatarActor.IsValid() || !IsValid(HitReactMontage))
     {
         UE_LOG(LogTemp, Warning, TEXT("Hit reaction ability is missing an avatar or montage."));

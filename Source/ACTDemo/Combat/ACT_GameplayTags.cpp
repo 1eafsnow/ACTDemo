@@ -3,7 +3,6 @@
 namespace ACTTags
 {
     UE_DEFINE_GAMEPLAY_TAG(Event_Block_Perfect, "Event.Block.Perfect");
-    UE_DEFINE_GAMEPLAY_TAG(Event_Parried, "Event.Parried");
     UE_DEFINE_GAMEPLAY_TAG(State_Staggered, "State.Staggered");
     UE_DEFINE_GAMEPLAY_TAG(Event_Death, "Event.Death");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Attack_Combo, "Ability.Attack.Combo");

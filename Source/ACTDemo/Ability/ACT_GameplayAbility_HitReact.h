@@ -29,10 +29,6 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Hit Reaction")
     TObjectPtr<UAnimMontage> HitReactMontage;
 
-    // Full-body, in-place recoil. The combat state controls displacement and recovery.
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Parry")
-    TObjectPtr<UAnimMontage> ParriedMontage;
-
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Death")
     TObjectPtr<UAnimMontage> DeathMontage;
 

@@ -94,13 +94,6 @@ bool UACT_DamageComponent::ReceiveHit(const FACT_HitInfo& HitInfo)
             const float Duration = FMath::Max(0.05f, Guard->ParryStaggerDuration);
             Attacker->GetCombatState()->BeginStagger(Away * FMath::Max(0.0f, Guard->ParryPushDistance),
                 Guard->ParryPushDuration, Duration);
-
-            FGameplayEventData Recoil;
-            Recoil.EventTag = ACTTags::Event_Parried;
-            Recoil.Instigator = Target;
-            Recoil.Target = Attacker;
-            Recoil.EventMagnitude = Duration;
-            UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(Attacker, Recoil.EventTag, Recoil);
         }
     }
     const float Health = TargetASC->GetNumericAttribute(UACT_AttributeSet::GetHealthAttribute());

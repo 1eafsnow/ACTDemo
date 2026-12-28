@@ -18,6 +18,7 @@ class ACTDEMO_API UACT_AnimInstanceBase : public UAnimInstance
 	GENERATED_BODY()
 	
 public:
+    virtual void NativeUninitializeAnimation() override;
     virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 
     // Call from the locomotion Motion Matching node's On Update function.
@@ -45,4 +46,10 @@ protected:
     // Whether the movement component currently has acceleration.
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation|Movement")
     bool bHasAcceleration = false;
+
+private:
+    void SetPerfectBlockSourceUpdates(bool bEnabled);
+
+    bool bUpdatingPerfectBlockSource = false;
+    TArray<FName> OverriddenGuardSlots;
 };

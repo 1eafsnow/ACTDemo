@@ -27,6 +27,6 @@ public class ACTDemo : ModuleRules
             "Niagara"
         });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "AnimGraphRuntime" });
     }
 }

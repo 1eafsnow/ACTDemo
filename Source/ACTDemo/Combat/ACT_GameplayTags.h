@@ -4,6 +4,9 @@
 
 namespace ACTTags
 {
+    UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Block_Perfect);
+    UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Parried);
+    UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Staggered);
     UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Death);
     UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Attack_Combo);
     UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Defend);

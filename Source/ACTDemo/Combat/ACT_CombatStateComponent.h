@@ -27,6 +27,12 @@ public:
     bool CanRotate() const;
     bool CanReceiveHit() const;
     bool IsLocked() const;
+    void BeginStagger(FVector Displacement, float PushSeconds, float Duration);
+    void EndStagger(bool bResumeInput);
+
+protected:
+    virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
     // Identifies the owner of this cancel window. GAS owns hard locks.
@@ -34,4 +40,11 @@ private:
     uint8 ExplicitMask = 0;
     uint8 OpenMask = 0;
     bool bRecovery = false;
+
+    bool bStaggered = false;
+    FVector PushOffset = FVector::ZeroVector;
+    float PushDuration = 0.0f;
+    float StaggerDuration = 0.0f;
+    float StaggerElapsed = 0.0f;
+    TWeakObjectPtr<class UBrainComponent> PausedBrain;
 };

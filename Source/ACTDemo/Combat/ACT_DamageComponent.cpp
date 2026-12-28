@@ -1,6 +1,7 @@
 #include "Combat/ACT_DamageComponent.h"
 #include "Combat/ACT_GameplayTags.h"
 #include "Combat/ACT_CombatStateComponent.h"
+#include "Combat/ACT_CombatInputComponent.h"
 #include "Character/ACT_CharacterBase.h"
 #include "Weapon/ACT_WeaponData.h"
 #include "Weapon/ACT_EquipmentComponent.h"
@@ -41,6 +42,13 @@ FACT_DefenseResult UACT_DamageComponent::EvaluateDefense(const FACT_HitInfo& Hit
     const double Dot = FVector::DotProduct(Defender->GetActorForwardVector().GetSafeNormal2D(), Direction);
     if (!Direction.IsNearlyZero() && Dot >= FMath::Cos(FMath::DegreesToRadians(Data->DefenseHalfAngle)))
     {
+        const AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(Defender);
+        if (Avatar && Avatar->GetCombatInput()->IsPerfectBlockReady(Data->PerfectBlockWindow))
+        {
+            Outcome.Result = EACT_DefenseResult::PerfectBlock;
+            Outcome.FinalDamage = 0.0f;
+            return Outcome;
+        }
         Outcome.Result = EACT_DefenseResult::Blocked;
         Outcome.FinalDamage *= 1.0f - FMath::Clamp(Data->DamageReduction, 0.0f, 1.0f);
     }
@@ -72,7 +80,29 @@ bool UACT_DamageComponent::ReceiveHit(const FACT_HitInfo& HitInfo)
     Context.AddSourceObject(HitInfo.Weapon);
     Context.AddHitResult(HitInfo.HitResult);
     const FACT_DefenseResult Outcome = EvaluateDefense(HitInfo);
+    const bool bPerfect = Outcome.Result == EACT_DefenseResult::PerfectBlock;
     const bool bBlocked = Outcome.Result == EACT_DefenseResult::Blocked;
+    if (bPerfect && Character)
+    {
+        // Consume before broadcasting anything that can re-enter ReceiveHit.
+        Character->GetCombatInput()->ConsumePerfectBlock();
+        const UACT_WeaponData* Guard = GetGuardWeapon();
+        AACT_CharacterBase* Attacker = Cast<AACT_CharacterBase>(HitInfo.Attacker.Get());
+        if (Guard && Attacker && !SourceASC->HasMatchingGameplayTag(ACTTags::State_Dead))
+        {
+            const FVector Away = (Attacker->GetActorLocation() - Target->GetActorLocation()).GetSafeNormal2D();
+            const float Duration = FMath::Max(0.05f, Guard->ParryStaggerDuration);
+            Attacker->GetCombatState()->BeginStagger(Away * FMath::Max(0.0f, Guard->ParryPushDistance),
+                Guard->ParryPushDuration, Duration);
+
+            FGameplayEventData Recoil;
+            Recoil.EventTag = ACTTags::Event_Parried;
+            Recoil.Instigator = Target;
+            Recoil.Target = Attacker;
+            Recoil.EventMagnitude = Duration;
+            UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(Attacker, Recoil.EventTag, Recoil);
+        }
+    }
     const float Health = TargetASC->GetNumericAttribute(UACT_AttributeSet::GetHealthAttribute());
     const float Damage = bInfiniteHealth ? FMath::Min(Outcome.FinalDamage, FMath::Max(0.0f, Health - 1.0f)) : Outcome.FinalDamage;
     if (Damage > 0.0f)
@@ -106,6 +136,10 @@ bool UACT_DamageComponent::ReceiveHit(const FACT_HitInfo& HitInfo)
     OnHitReceived.Broadcast(AppliedHit);
     FGameplayEventData EventData;
     EventData.EventTag = bBlocked ? ACTTags::Event_Block_React : ACTTags::Event_Hit_React;
+    if (bPerfect)
+    {
+        EventData.EventTag = ACTTags::Event_Block_Perfect;
+    }
     if (TargetASC->HasMatchingGameplayTag(ACTTags::State_Dead))
     {
         EventData.EventTag = ACTTags::Event_Death;

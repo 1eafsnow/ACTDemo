@@ -56,6 +56,7 @@ void AACT_Weapon::StartHitDetection()
 
 void AACT_Weapon::StopHitDetection()
 {
+    ++TraceGeneration;
     bHitDetectionActive = false;
     SetActorTickEnabled(false);
     PreviousTracePoints.Reset();
@@ -85,6 +86,7 @@ void AACT_Weapon::TraceWeapon()
     ObjectParams.AddObjectTypesToQuery(ECC_Pawn);
     FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(WeaponHitTrace), false, this);
     QueryParams.AddIgnoredActor(GetOwner());
+    const uint32 Generation = TraceGeneration;
     const int32 Count = PreviousTracePoints.Num();
     for (int32 Index = 0; Index < Count; ++Index)
     {
@@ -111,7 +113,13 @@ void AACT_Weapon::TraceWeapon()
             Info.Weapon = this;
             Info.HitResult = Hit;
             Info.Damage = FMath::Max(0.0f, WeaponData->AttackPower);
-            if (Reaction->ReceiveHit(Info))
+            const bool bAccepted = Reaction->ReceiveHit(Info);
+            // A parry can synchronously cancel the combo and empty PreviousTracePoints.
+            if (Generation != TraceGeneration || !bHitDetectionActive)
+            {
+                return;
+            }
+            if (bAccepted)
             {
                 HitActors.Add(Target);
             }

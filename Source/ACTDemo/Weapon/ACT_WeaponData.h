@@ -46,6 +46,22 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Defense")
     TObjectPtr<UAnimMontage> BlockReactMontage;
 
+    // Measured from the physical press, not from a buffered ability activation.
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Perfect Defense", meta = (ClampMin = "0", Units = "s"))
+    float PerfectBlockWindow = 0.18f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Perfect Defense")
+    TObjectPtr<UAnimMontage> PerfectBlockMontage;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Perfect Defense", meta = (ClampMin = "0", Units = "cm"))
+    float ParryPushDistance = 85.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Perfect Defense", meta = (ClampMin = "0.01", Units = "s"))
+    float ParryPushDuration = 0.16f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Perfect Defense", meta = (ClampMin = "0.05", Units = "s"))
+    float ParryStaggerDuration = 0.8f;
+
     // Actor class spawned when this weapon is equipped.
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon")
     TSubclassOf<AACT_Weapon> WeaponActorClass;

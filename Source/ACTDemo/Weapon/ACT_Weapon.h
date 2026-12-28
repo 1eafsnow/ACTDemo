@@ -50,5 +50,6 @@ private:
     void TraceWeapon();
     TArray<FVector> PreviousTracePoints;
     TSet<TWeakObjectPtr<AActor>> HitActors;
+    uint32 TraceGeneration = 0;
     bool bHitDetectionActive = false;
 };

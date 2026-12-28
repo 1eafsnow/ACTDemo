@@ -31,7 +31,8 @@ UENUM(BlueprintType)
 enum class EACT_DefenseResult : uint8
 {
     None,
-    Blocked
+    Blocked,
+    PerfectBlock
 };
 
 USTRUCT(BlueprintType)

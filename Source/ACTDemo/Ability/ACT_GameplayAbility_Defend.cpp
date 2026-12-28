@@ -6,6 +6,7 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Combat/ACT_DamageComponent.h"
+#include "Combat/ACT_CombatInputComponent.h"
 #include "Combat/ACT_AttackComponent.h"
 #include "Combat/ACT_CombatStateComponent.h"
 #include "Character/ACT_CharacterBase.h"
@@ -67,7 +68,8 @@ void UACT_GameplayAbility_Defend::ActivateAbility(const FGameplayAbilitySpecHand
 
     UAbilityTask_WaitGameplayEvent* Release = WatchEvent(ACTTags::Event_Defend_Release, true, true);
     UAbilityTask_WaitGameplayEvent* Block = WatchEvent(ACTTags::Event_Block_React, true, false);
-    if (!Release || !Block || !CommitAbility(Handle, ActorInfo, ActivationInfo))
+    UAbilityTask_WaitGameplayEvent* Perfect = WatchEvent(ACTTags::Event_Block_Perfect);
+    if (!Release || !Block || !Perfect || !CommitAbility(Handle, ActorInfo, ActivationInfo))
     {
         InterruptGuard();
         return;
@@ -88,6 +90,8 @@ void UACT_GameplayAbility_Defend::ActivateAbility(const FGameplayAbilitySpecHand
     Block->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Defend::ReactToBlock);
     Release->ReadyForActivation();
     Block->ReadyForActivation();
+    Perfect->EventReceived.AddDynamic(this, &UACT_GameplayAbility_Defend::ReactToBlock);
+    Perfect->ReadyForActivation();
     // Holding guard is independent of the optional entry animation.
     Avatar->SetDefenseMovement(true);
     if (UAnimInstance* Anim = ActorInfo->GetAnimInstance(); Anim && StartMontage)
@@ -105,7 +109,8 @@ void UACT_GameplayAbility_Defend::ReleaseGuard(FGameplayEventData Payload)
         return;
     }
     StopBlocking();
-    if (!EndMontage)
+    UAnimInstance* Anim = CurrentActorInfo->GetAnimInstance();
+    if (!EndMontage || (Anim && PerfectFeedback.IsValid() && Anim->Montage_IsPlaying(PerfectFeedback.Get())))
     {
         FinishGuard();
         return;
@@ -125,6 +130,20 @@ void UACT_GameplayAbility_Defend::ReleaseGuard(FGameplayEventData Payload)
 
 void UACT_GameplayAbility_Defend::ReactToBlock(FGameplayEventData Payload)
 {
+    if (bBlocking && Payload.EventTag == ACTTags::Event_Block_Perfect)
+    {
+        AACT_CharacterBase* Avatar = GetCombatAvatar();
+        const UACT_WeaponData* Weapon = Avatar ? Avatar->GetDamageComponent()->GetGuardWeapon() : nullptr;
+        UAnimInstance* Anim = CurrentActorInfo->GetAnimInstance();
+        if (Anim && Weapon && Weapon->PerfectBlockMontage)
+        {
+            if (Anim->Montage_Play(Weapon->PerfectBlockMontage.Get(), 1.0f, EMontagePlayReturnType::MontageLength, 0.0f, false) > 0.0f)
+            {
+                PerfectFeedback = Weapon->PerfectBlockMontage.Get();
+                return;
+            }
+        }
+    }
     if (!bBlocking || !FeedbackMontage)
     {
         return;
@@ -147,6 +166,10 @@ void UACT_GameplayAbility_Defend::StopBlocking()
         return;
     }
     bBlocking = false;
+    if (AACT_CharacterBase* Avatar = GetCombatAvatar())
+    {
+        Avatar->GetCombatInput()->ConsumePerfectBlock();
+    }
     if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
     {
         ASC->RemoveLooseGameplayTag(ACTTags::State_Blocking);
@@ -193,5 +216,6 @@ void UACT_GameplayAbility_Defend::EndAbility(const FGameplayAbilitySpecHandle Ha
     StartMontage = nullptr;
     EndMontage = nullptr;
     FeedbackMontage = nullptr;
+    PerfectFeedback.Reset();
     Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }

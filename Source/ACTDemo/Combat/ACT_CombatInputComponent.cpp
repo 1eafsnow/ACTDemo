@@ -34,11 +34,30 @@ void UACT_CombatInputComponent::PressDodge(FGameplayTag Ability)
 
 void UACT_CombatInputComponent::SetDefenseHeld(bool bHeld)
 {
+    if (bHeld == bDefenseHeld)
+    {
+        return;
+    }
+    bPerfectBlockArmed = bHeld;
+    if (bHeld)
+    {
+        DefensePressedAt = GetWorld()->GetTimeSeconds();
+    }
     bDefenseHeld = bHeld;
     if (bHeld)
     {
         Flush();
     }
+}
+
+bool UACT_CombatInputComponent::IsPerfectBlockReady(float Window) const
+{
+    if (!bDefenseHeld || !bPerfectBlockArmed || Window <= 0.0f)
+    {
+        return false;
+    }
+    const double Elapsed = GetWorld()->GetTimeSeconds() - DefensePressedAt;
+    return Elapsed >= 0.0 && Elapsed <= Window;
 }
 
 void UACT_CombatInputComponent::ClearPendingPress()
@@ -52,6 +71,7 @@ void UACT_CombatInputComponent::ResetInput()
 {
     ClearPendingPress();
     bDefenseHeld = false;
+    ConsumePerfectBlock();
 }
 
 bool UACT_CombatInputComponent::Flush(bool bDodgeOnly)

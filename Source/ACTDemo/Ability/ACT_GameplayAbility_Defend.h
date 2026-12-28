@@ -45,6 +45,8 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UAnimMontage> FeedbackMontage;
 
+    TWeakObjectPtr<UAnimMontage> PerfectFeedback;
+
     bool bBlocking = false;
     bool bEndingGuard = false;
 };

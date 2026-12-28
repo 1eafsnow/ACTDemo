@@ -17,6 +17,8 @@ public:
     void PressDodge(FGameplayTag Ability);
     void ReleaseDodge() { bDodgeHeld = false; }
     void SetDefenseHeld(bool bHeld);
+    bool IsPerfectBlockReady(float Window) const;
+    void ConsumePerfectBlock() { bPerfectBlockArmed = false; }
     bool Flush(bool bDodgeOnly = false);
     void ClearPendingPress();
     void ResetInput();
@@ -34,5 +36,7 @@ private:
     double ExpiresAt = 0.0;
     bool bDodgeHeld = false;
     bool bDefenseHeld = false;
+    bool bPerfectBlockArmed = false;
+    double DefensePressedAt = 0.0;
     bool bDispatching = false;
 };

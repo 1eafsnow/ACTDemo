@@ -108,6 +108,7 @@ void AACT_CharacterBase::StopCombatForDeath()
 {
     CombatInput->ResetInput();
     AttackComponent->ClearResumeWindow();
+    CombatState->EndStagger(false);
     AbilitySystemComponent->CancelAllAbilities();
 
     // A standing capsule can still retract the camera boom after the mesh falls.

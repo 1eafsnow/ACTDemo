@@ -193,6 +193,8 @@ void UACT_GameplayAbility_HitReact::PlayDeath(AACT_CharacterBase* Avatar, const 
         Avatar->GetCharacterMovement()->DisableMovement();
         Avatar->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Mesh->SetCollisionProfileName(TEXT("Ragdoll"));
+        // Switching profiles restores the preset's channel responses.
+        Mesh->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
         if (bIgnorePawnCollisionOnDeath)
         {
             Mesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);

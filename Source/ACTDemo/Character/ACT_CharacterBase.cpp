@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "Character/ACT_CharacterBase.h"
+#include "Components/PrimitiveComponent.h"
 #include "Combat/ACT_GameplayTags.h"
 #include "Combat/ACT_CombatStateComponent.h"
 #include "Combat/ACT_CombatInputComponent.h"
@@ -108,6 +109,18 @@ void AACT_CharacterBase::StopCombatForDeath()
     CombatInput->ResetInput();
     AttackComponent->ClearResumeWindow();
     AbilitySystemComponent->CancelAllAbilities();
+
+    // A standing capsule can still retract the camera boom after the mesh falls.
+    TInlineComponentArray<UPrimitiveComponent*> BodyComponents;
+    GetComponents(BodyComponents);
+    for (UPrimitiveComponent* Body : BodyComponents)
+    {
+        if (IsValid(Body))
+        {
+            Body->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+        }
+    }
+
     AttackComponent->CloseAttackWindows();
     ConsumeMovementInputVector();
     SetMoveIntent(FVector::ZeroVector);

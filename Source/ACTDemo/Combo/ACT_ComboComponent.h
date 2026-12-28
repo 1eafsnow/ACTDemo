@@ -64,7 +64,6 @@ public:
 
     // Bound only during the interruptible part of an attack.
     FSimpleDelegate OnRecoveryCancel;
-    FGameplayTag HeldDodgeTag;
 
     UFUNCTION(BlueprintPure, Category = "Combo")
     bool IsInputWindowOpen() const;

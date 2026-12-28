@@ -1,28 +1,36 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "GameplayTagContainer.h"
 #include "ACT_ActionTransitionComponent.generated.h"
 
+enum class EACT_Action : uint8
+{
+    None,
+    Attack,
+    Dodge,
+    Defend,
+    Move
+};
 
-UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
+UCLASS(ClassGroup = (Combat), meta = (BlueprintSpawnableComponent))
 class ACTDEMO_API UACT_ActionTransitionComponent : public UActorComponent
 {
-	GENERATED_BODY()
+    GENERATED_BODY()
 
-public:	
-	// Sets default values for this component's properties
-	UACT_ActionTransitionComponent();
+public:
+    UACT_ActionTransitionComponent();
 
-protected:
-	// Called when the game starts
-	virtual void BeginPlay() override;
+    void BeginAction(EACT_Action Action);
+    void EndAction(EACT_Action Action);
+    bool ApplyWindow(FGameplayTag Event);
+    void OpenRecovery();
+    bool Allows(EACT_Action Target) const;
 
-public:	
-	// Called every frame
-	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
-
-		
+private:
+    EACT_Action Source = EACT_Action::None;
+    uint8 ExplicitMask = 0;
+    uint8 OpenMask = 0;
+    bool bRecovery = false;
 };

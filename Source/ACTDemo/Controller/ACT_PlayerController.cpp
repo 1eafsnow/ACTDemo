@@ -3,9 +3,7 @@
 
 #include "Controller/ACT_PlayerController.h"
 #include "Character/ACT_CharacterBase.h"
-#include "Combat/ACT_AttackComponent.h"
-#include "Combat/ACT_DefenseComponent.h"
-#include "Combo/ACT_ComboComponent.h"
+#include "Combat/ACT_CombatInputComponent.h"
 #include "EnhancedInputComponent.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "EnhancedInputSubsystems.h"
@@ -48,6 +46,11 @@ void AACT_PlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
         }
     }
 
+    ReleaseDefend();
+    if (AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetPawn()))
+    {
+        Avatar->GetCombatInput()->ResetInput();
+    }
     Super::EndPlay(EndPlayReason);
 }
 
@@ -74,7 +77,7 @@ void AACT_PlayerController::SetupInputComponent()
     }
     if (LightAttackAction)
     {
-        EnhancedInput->BindAction(LightAttackAction, ETriggerEvent::Triggered, this, &AACT_PlayerController::LightAttack);
+        EnhancedInput->BindAction(LightAttackAction, ETriggerEvent::Started, this, &AACT_PlayerController::LightAttack);
     }
 
     if (DefendAction)
@@ -152,10 +155,7 @@ void AACT_PlayerController::LightAttack()
         return;
     }
 
-    UACT_AttackComponent* AttackComponent = ControlledCharacter->GetAttackComponent();
-    const bool bAccepted = AttackComponent && AttackComponent->RequestLightAttack(LightAttackAbilityTag, LightAttackInputTag);
-
-    UE_LOG(LogTemp, Log, TEXT("Light attack input %s."), bAccepted ? TEXT("accepted") : TEXT("not accepted"));
+    ControlledCharacter->GetCombatInput()->PressAttack(LightAttackAbilityTag, LightAttackInputTag);
 }
 
 void AACT_PlayerController::ToggleTargetLock()
@@ -167,31 +167,21 @@ void AACT_PlayerController::ToggleTargetLock()
         ControlledCharacter->ToggleTargetLock();
     }
 }
+
 void AACT_PlayerController::Dodge()
 {
     if (AACT_CharacterBase* ControlledCharacter = Cast<AACT_CharacterBase>(GetPawn()))
     {
         const FGameplayTag Tag = DodgeAbilityTag.IsValid() ? DodgeAbilityTag : FGameplayTag::RequestGameplayTag(TEXT("Ability.Dodge"));
-        if (UACT_ComboComponent* Combo = ControlledCharacter->FindComponentByClass<UACT_ComboComponent>())
-        {
-            if (Combo->IsComboActive() && !Combo->OnRecoveryCancel.IsBound())
-            {
-                Combo->HeldDodgeTag = Tag;
-                return;
-            }
-        }
-        ControlledCharacter->TryActivateAbilityByTag(Tag);
+        ControlledCharacter->GetCombatInput()->PressDodge(Tag);
     }
 }
 
 void AACT_PlayerController::ReleaseDodge()
 {
-    if (APawn* ControlledPawn = GetPawn())
+    if (AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetPawn()))
     {
-        if (UACT_ComboComponent* Combo = ControlledPawn->FindComponentByClass<UACT_ComboComponent>())
-        {
-            Combo->HeldDodgeTag = FGameplayTag();
-        }
+        Avatar->GetCombatInput()->ReleaseDodge();
     }
 }
 
@@ -204,16 +194,7 @@ void AACT_PlayerController::StartDefend()
     }
 
     DefenseInputOwner = Avatar;
-    if (UACT_DefenseComponent* Defense = Avatar->FindComponentByClass<UACT_DefenseComponent>())
-    {
-        Defense->bDefendHeld = true;
-    }
-    UACT_ComboComponent* Combo = Avatar->FindComponentByClass<UACT_ComboComponent>();
-    if (Combo && Combo->IsComboActive() && !Combo->OnRecoveryCancel.IsBound())
-    {
-        return;
-    }
-    Avatar->TryActivateAbilityByTag(FGameplayTag::RequestGameplayTag(TEXT("Ability.Defend")));
+    Avatar->GetCombatInput()->SetDefenseHeld(true);
 }
 
 void AACT_PlayerController::ReleaseDefend()
@@ -221,10 +202,7 @@ void AACT_PlayerController::ReleaseDefend()
     if (AACT_CharacterBase* Avatar = DefenseInputOwner.Get())
     {
         DefenseInputOwner.Reset();
-        if (UACT_DefenseComponent* Defense = Avatar->FindComponentByClass<UACT_DefenseComponent>())
-        {
-            Defense->bDefendHeld = false;
-        }
+        Avatar->GetCombatInput()->SetDefenseHeld(false);
         FGameplayEventData Payload;
         Payload.EventTag = FGameplayTag::RequestGameplayTag(TEXT("Event.Defend.Release"));
         UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(Avatar, Payload.EventTag, Payload);
@@ -234,5 +212,9 @@ void AACT_PlayerController::ReleaseDefend()
 void AACT_PlayerController::OnUnPossess()
 {
     ReleaseDefend();
+    if (AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(GetPawn()))
+    {
+        Avatar->GetCombatInput()->ResetInput();
+    }
     Super::OnUnPossess();
 }

@@ -16,6 +16,8 @@ class UACT_EquipmentComponent;
 class UACT_AttributeSet;
 class UACT_HitReactionComponent;
 class UACT_DefenseComponent;
+class UACT_CombatInputComponent;
+class UACT_ActionTransitionComponent;
 
 /**
  * Common base class for player and enemy characters.
@@ -25,7 +27,17 @@ class ACTDEMO_API AACT_CharacterBase : public ACharacter, public IAbilitySystemI
 {
 	GENERATED_BODY()
 
+public:
+    UACT_CombatInputComponent* GetCombatInput() const { return CombatInput; }
+    UACT_ActionTransitionComponent* GetActionTransition() const { return ActionTransition; }
+
 protected:
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+    TObjectPtr<UACT_CombatInputComponent> CombatInput;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+    TObjectPtr<UACT_ActionTransitionComponent> ActionTransition;
+
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
     TObjectPtr<UACT_DefenseComponent> DefenseComponent;
 

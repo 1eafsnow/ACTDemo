@@ -1,28 +1,37 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "GameplayTagContainer.h"
 #include "ACT_CombatInputComponent.generated.h"
 
-
-UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
+UCLASS(ClassGroup = (Combat), meta = (BlueprintSpawnableComponent))
 class ACTDEMO_API UACT_CombatInputComponent : public UActorComponent
 {
-	GENERATED_BODY()
+    GENERATED_BODY()
 
-public:	
-	// Sets default values for this component's properties
-	UACT_CombatInputComponent();
+public:
+    UACT_CombatInputComponent();
 
-protected:
-	// Called when the game starts
-	virtual void BeginPlay() override;
+    void PressAttack(FGameplayTag Ability, FGameplayTag Input);
+    void PressDodge(FGameplayTag Ability);
+    void ReleaseDodge() { bDodgeHeld = false; }
+    void SetDefenseHeld(bool bHeld);
+    bool Flush(bool bDodgeOnly = false);
+    void ResetInput();
 
-public:	
-	// Called every frame
-	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+private:
+    UPROPERTY(EditAnywhere, Category = "Combat|Buffer", meta = (ClampMin = "0.0", Units = "s"))
+    float AttackBufferSeconds = 0.18f;
 
-		
+    UPROPERTY(EditAnywhere, Category = "Combat|Buffer", meta = (ClampMin = "0.0", Units = "s"))
+    float DodgeBufferSeconds = 0.15f;
+
+    // One pending press. Held defense resumes only after higher priority requests.
+    FGameplayTag PendingAbility;
+    FGameplayTag AttackInput;
+    double ExpiresAt = 0.0;
+    bool bDodgeHeld = false;
+    bool bDefenseHeld = false;
+    bool bDispatching = false;
 };

@@ -262,7 +262,7 @@ void UACT_GameplayAbility_Defend::RecoverPerfectBlock()
     if (Anim && RecoveryMontage.IsValid() && Anim->Montage_IsActive(RecoveryMontage.Get()))
     {
         UE_LOG(LogTemp, Verbose, TEXT("[GuardPose] %s held recovery frame=%lld"), *GetNameSafe(Avatar), static_cast<long long>(GFrameCounter));
-        Anim->Montage_Stop(0.05f, RecoveryMontage.Get());
+        Anim->Montage_Stop(0.2f, RecoveryMontage.Get());
     }
 }
 

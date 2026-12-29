@@ -34,6 +34,13 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Combat", meta = (ClampMin = "0"))
     float CombatMoveSpeed = 250.0f;
 
+    // Maximum change in the movement speed limit per second (cm/s²).
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Combat", meta = (ClampMin = "1"))
+    float SpeedUpRate = 700.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Combat", meta = (ClampMin = "1"))
+    float SlowDownRate = 900.0f;
+
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Combat", meta = (ClampMin = "0"))
     float AttackRange = 180.0f;
 

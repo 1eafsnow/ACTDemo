@@ -28,6 +28,7 @@ static bool IsLivingCombatant(const APawn* Pawn)
 
 AACT_AIController::AACT_AIController()
 {
+    PrimaryActorTick.bCanEverTick = true;
     SetPerceptionComponent(*CreateDefaultSubobject<UAIPerceptionComponent>(TEXT("EnemyPerception")));
     Sight = CreateDefaultSubobject<UAISenseConfig_Sight>(TEXT("EnemySight"));
     Sight->DetectionByAffiliation.bDetectEnemies = true;
@@ -42,6 +43,17 @@ void AACT_AIController::OnPossess(APawn* InPawn)
     if (!Combat)
     {
         return;
+    }
+
+    DesiredMoveSpeed = Combat->CombatMoveSpeed;
+    if (ACharacter* Unit = GetCharacter())
+    {
+        UCharacterMovementComponent* Movement = Unit->GetCharacterMovement();
+        if (FNavMovementProperties* NavProps = Movement->GetNavMovementProperties())
+        {
+            bPreviousPathAcceleration = NavProps->bUseAccelerationForPaths;
+            NavProps->bUseAccelerationForPaths = true;
+        }
     }
 
     Home = LastSeen = InPawn->GetActorLocation();
@@ -64,11 +76,41 @@ void AACT_AIController::OnPossess(APawn* InPawn)
     GetWorldTimerManager().SetTimer(UpdateTimer, this, &AACT_AIController::UpdateCombat, 0.1f, true);
 }
 
+void AACT_AIController::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+
+    AACT_CharacterBase* Fighter = Cast<AACT_CharacterBase>(GetPawn());
+    if (!Combat || !Fighter || !GetWorldTimerManager().IsTimerActive(UpdateTimer))
+    {
+        return;
+    }
+
+    // Guard owns its speed cap. Never overwrite ability movement or stagger locks.
+    UCharacterMovementComponent* Movement = Fighter->GetCharacterMovement();
+    if (bGuarding || !Fighter->GetCombatState()->CanMove()
+        || Fighter->GetAbilitySystemComponent()->HasMatchingGameplayTag(ACTTags::State_Defending))
+    {
+        return;
+    }
+
+    const float CurrentSpeedLimit = Movement->MaxWalkSpeed;
+    const float Rate = DesiredMoveSpeed > CurrentSpeedLimit ? Combat->SpeedUpRate : Combat->SlowDownRate;
+    Movement->MaxWalkSpeed = FMath::FInterpConstantTo(CurrentSpeedLimit, DesiredMoveSpeed, DeltaSeconds, FMath::Max(1.0f, Rate));
+}
+
 void AACT_AIController::OnUnPossess()
 {
     GetWorldTimerManager().ClearTimer(UpdateTimer);
     ClearFocus(EAIFocusPriority::Gameplay);
     ResetDuel();
+    if (Combat && GetCharacter())
+    {
+        if (FNavMovementProperties* NavProps = GetCharacter()->GetCharacterMovement()->GetNavMovementProperties())
+        {
+            NavProps->bUseAccelerationForPaths = bPreviousPathAcceleration;
+        }
+    }
     Target.Reset();
     Combat = nullptr;
     bVisible = bReturning = bUsingTree = false;
@@ -173,14 +215,17 @@ void AACT_AIController::UpdateCombat()
         if (DuelTarget.IsValid() || bGuarding)
         {
             ResetDuel();
-            StopMovement();
+            if (!bHasSight)
+            {
+                StopMovement();
+            }
         }
     }
     const bool bAttacking = Combat->IsAttacking();
     UCharacterMovementComponent* Movement = Unit->GetCharacterMovement();
     if (!bAttacking)
     {
-        Movement->MaxWalkSpeed = bClose ? Combat->CombatMoveSpeed : Combat->ChaseSpeed;
+        DesiredMoveSpeed = bClose ? Combat->CombatMoveSpeed : Combat->ChaseSpeed;
         Movement->bOrientRotationToMovement = !bClose;
         Movement->bUseControllerDesiredRotation = bClose;
         if (bClose)
@@ -288,7 +333,8 @@ void AACT_AIController::UpdateDuel(AACT_CharacterBase* Fighter, AACT_CharacterBa
     if (DuelTarget.Get() != Opponent)
     {
         ResetDuel();
-        StopMovement();
+        // Let the next move replace the chase path without braking to zero.
+        MoveGoal = FVector(TNumericLimits<float>::Max());
         DuelTarget = Opponent;
     }
 
@@ -303,10 +349,7 @@ void AACT_AIController::UpdateDuel(AACT_CharacterBase* Fighter, AACT_CharacterBa
     }
 
     Movement->bUseControllerDesiredRotation = true;
-    if (!bGuarding)
-    {
-        Movement->MaxWalkSpeed = Combat->CombatMoveSpeed;
-    }
+    DesiredMoveSpeed = Combat->CombatMoveSpeed;
     if (bFinishingAttack)
     {
         bFinishingAttack = false;
@@ -377,10 +420,8 @@ void AACT_AIController::UpdateDuel(AACT_CharacterBase* Fighter, AACT_CharacterBa
     FVector Goal;
     if (Action == EAction::Advance)
     {
-        if (Distance > Reach * 1.6f)
-        {
-            Movement->MaxWalkSpeed = Combat->ChaseSpeed;
-        }
+        const float ChaseAlpha = FMath::Clamp((Distance / Reach - 1.2f) / 0.9f, 0.0f, 1.0f);
+        DesiredMoveSpeed = FMath::Lerp(Combat->CombatMoveSpeed, Combat->ChaseSpeed, ChaseAlpha);
         Goal = EnemyLocation + Away * (Reach * 0.78f);
     }
     else if (Action == EAction::Retreat)

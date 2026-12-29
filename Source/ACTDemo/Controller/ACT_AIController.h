@@ -12,6 +12,7 @@ class ACTDEMO_API AACT_AIController : public AAIController
 
 public:
     AACT_AIController();
+    virtual void Tick(float DeltaSeconds) override;
     bool TryAttackTarget();
 
 protected:
@@ -29,6 +30,8 @@ private:
     TWeakObjectPtr<APawn> DuelTarget;
     double NextMoveTime = 0.0;
     double NextSideChange = 0.0;
+    float DesiredMoveSpeed = 0.0f;
+    bool bPreviousPathAcceleration = false;
     float CircleSide = 1.0f;
     bool bGuarding = false;
     bool bFinishingAttack = false;

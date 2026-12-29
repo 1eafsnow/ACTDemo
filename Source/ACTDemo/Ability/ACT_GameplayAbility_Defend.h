@@ -41,6 +41,7 @@ private:
     void RecoverPerfectBlock();
     void ClearPerfectBlock(bool bStopMontage);
     void StopBlocking();
+    void StopGuardMontages();
 
     UPROPERTY(Transient)
     TObjectPtr<UAnimMontage> StartMontage;

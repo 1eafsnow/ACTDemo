@@ -48,8 +48,8 @@ protected:
     bool bHasAcceleration = false;
 
 private:
-    void SetPerfectBlockSourceUpdates(bool bEnabled);
+    void SetGuardSourceUpdates(bool bEnabled);
 
-    bool bUpdatingPerfectBlockSource = false;
+    bool bUpdatingGuardSource = false;
     TArray<FName> OverriddenGuardSlots;
 };

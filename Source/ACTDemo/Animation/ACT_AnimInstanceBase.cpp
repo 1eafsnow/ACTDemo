@@ -4,6 +4,7 @@
 #include "AnimNodes/AnimNode_Slot.h"
 #include "UObject/UnrealType.h"
 #include "Combat/ACT_GameplayTags.h"
+#include "CoreGlobals.h"
 #include "AbilitySystemComponent.h"
 #include "Character/ACT_CharacterBase.h"
 #include "Weapon/ACT_EquipmentComponent.h"
@@ -15,16 +16,17 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
-void UACT_AnimInstanceBase::SetPerfectBlockSourceUpdates(bool bEnabled)
+void UACT_AnimInstanceBase::SetGuardSourceUpdates(bool bEnabled)
 {
-    if (bUpdatingPerfectBlockSource == bEnabled)
+    if (bUpdatingGuardSource == bEnabled)
     {
         return;
     }
 
     // Full-weight montage slots can skip their source entirely. Keep the locomotion
     // graph running until the guard pose is revealed, including nested slots.
-    bUpdatingPerfectBlockSource = bEnabled;
+    bUpdatingGuardSource = bEnabled;
+    UE_LOG(LogTemp, Verbose, TEXT("[GuardPose] %s source updates=%d frame=%lld"), *GetNameSafe(TryGetPawnOwner()), bEnabled, static_cast<long long>(GFrameCounter));
     for (TFieldIterator<FStructProperty> It(GetClass()); It; ++It)
     {
         const FStructProperty* Property = *It;
@@ -52,7 +54,7 @@ void UACT_AnimInstanceBase::SetPerfectBlockSourceUpdates(bool bEnabled)
 
 void UACT_AnimInstanceBase::NativeUninitializeAnimation()
 {
-    SetPerfectBlockSourceUpdates(false);
+    SetGuardSourceUpdates(false);
     Super::NativeUninitializeAnimation();
 }
 
@@ -67,7 +69,7 @@ void UACT_AnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
 
     if (!OwnerCharacter)
     {
-        SetPerfectBlockSourceUpdates(false);
+        SetGuardSourceUpdates(false);
         GroundSpeed = 0.0f;
         bIsInAir = false;
         bHasAcceleration = false;
@@ -78,34 +80,32 @@ void UACT_AnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
 
     if (!Movement)
     {
-        SetPerfectBlockSourceUpdates(false);
+        SetGuardSourceUpdates(false);
         GroundSpeed = 0.0f;
         bIsInAir = false;
         bHasAcceleration = false;
         return;
     }
 
-    bool bPerfectBlock = false;
     if (const AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(OwnerCharacter))
     {
         const UAbilitySystemComponent* ASC = Avatar->GetAbilitySystemComponent();
         static const FGameplayTag DefendingTag = ACTTags::State_Defending;
         bIsDefending = ASC && ASC->HasMatchingGameplayTag(DefendingTag);
-        bPerfectBlock = bIsDefending && ASC->HasMatchingGameplayTag(ACTTags::State_Staggered_PerfectBlock);
         const UACT_EquipmentComponent* Equipment = Avatar->GetEquipmentComponent();
         const UACT_WeaponData* Weapon = Equipment ? Equipment->GetWeaponData() : nullptr;
         if (Weapon)
         {
             DefenseDatabase = Weapon->DefenseDatabase;
-            // Keep the guard pose under the montage without granting damage reduction.
             bUseDefenseLocomotion = bIsDefending
-                && (bPerfectBlock || ASC->HasMatchingGameplayTag(ACTTags::State_Blocking))
+                && ASC->HasMatchingGameplayTag(ACTTags::State_Blocking)
                 && Movement->IsMovingOnGround() && Weapon->bCanDefend
                 && IsValid(Equipment->GetEquippedWeapon()) && IsValid(DefenseDatabase.Get());
         }
     }
 
-    SetPerfectBlockSourceUpdates(bPerfectBlock && bUseDefenseLocomotion);
+    // Start updating under the entry montage, before a perfect block can replace it.
+    SetGuardSourceUpdates(bUseDefenseLocomotion);
     GroundSpeed = OwnerCharacter->GetVelocity().Size2D();
     bIsInAir = Movement->IsFalling();
     bHasAcceleration = !Movement->GetCurrentAcceleration().IsNearlyZero();
@@ -121,13 +121,14 @@ bool UACT_AnimInstanceBase::UpdateDefenseLocomotion(const FAnimNodeReference& No
         return false;
     }
 
-    constexpr auto InterruptMode = EPoseSearchInterruptMode::InterruptOnDatabaseChange;
     if (bUseDefenseLocomotion && DefenseDatabase)
     {
-        UMotionMatchingAnimNodeLibrary::SetDatabaseToSearch(MotionNode, DefenseDatabase.Get(), InterruptMode);
+        UE_LOG(LogTemp, VeryVerbose, TEXT("[GuardPose] Motion Matching requested %s"), *GetNameSafe(DefenseDatabase.Get()));
+        UMotionMatchingAnimNodeLibrary::SetDatabaseToSearch(MotionNode, DefenseDatabase.Get(),
+            EPoseSearchInterruptMode::InterruptOnDatabaseChangeAndInvalidateContinuingPose);
         return true;
     }
 
-    UMotionMatchingAnimNodeLibrary::ResetDatabasesToSearch(MotionNode, InterruptMode);
+    UMotionMatchingAnimNodeLibrary::ResetDatabasesToSearch(MotionNode, EPoseSearchInterruptMode::InterruptOnDatabaseChange);
     return false;
 }

@@ -33,7 +33,8 @@ FACT_DefenseResult UACT_DamageComponent::EvaluateDefense(const FACT_HitInfo& Hit
     const AActor* Defender = GetOwner();
     const UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwner());
     const UACT_WeaponData* Data = GetGuardWeapon();
-    if (!ASC || !Data || !IsValid(Hit.Attacker) || !ASC->HasMatchingGameplayTag(ACTTags::State_Blocking))
+    if (!ASC || !Data || !IsValid(Hit.Attacker) || !ASC->HasMatchingGameplayTag(ACTTags::State_Blocking)
+        || ASC->HasMatchingGameplayTag(ACTTags::State_Staggered_PerfectBlock))
     {
         return Outcome;
     }

@@ -2,6 +2,8 @@
 
 #include "Animation/ACT_AnimInstanceBase.h"
 #include "AnimNodes/AnimNode_Slot.h"
+#include "Animation/AnimMontage.h"
+#include "PoseSearch/PoseSearchResult.h"
 #include "UObject/UnrealType.h"
 #include "Combat/ACT_GameplayTags.h"
 #include "CoreGlobals.h"
@@ -97,6 +99,14 @@ void UACT_AnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
         if (Weapon)
         {
             DefenseDatabase = Weapon->DefenseDatabase;
+            if (bIsDefending && UE_LOG_ACTIVE(LogTemp, VeryVerbose))
+            {
+                UAnimMontage* Perfect = Weapon->PerfectBlockMontage.Get();
+                const FAnimMontageInstance* Instance = Perfect ? GetActiveInstanceForMontage(Perfect) : nullptr;
+                UE_LOG(LogTemp, VeryVerbose, TEXT("[GuardPose] frame=%lld instance=%s owner=%s active=%s perfectWeight=%.3f position=%.3f"),
+                    static_cast<long long>(GFrameCounter), *GetName(), *GetNameSafe(Avatar), *GetNameSafe(GetCurrentActiveMontage()),
+                    Instance ? Instance->GetWeight() : 0.0f, Instance ? Instance->GetPosition() : -1.0f);
+            }
             bUseDefenseLocomotion = bIsDefending
                 && ASC->HasMatchingGameplayTag(ACTTags::State_Blocking)
                 && Movement->IsMovingOnGround() && Weapon->bCanDefend
@@ -123,7 +133,17 @@ bool UACT_AnimInstanceBase::UpdateDefenseLocomotion(const FAnimNodeReference& No
 
     if (bUseDefenseLocomotion && DefenseDatabase)
     {
-        UE_LOG(LogTemp, VeryVerbose, TEXT("[GuardPose] Motion Matching requested %s"), *GetNameSafe(DefenseDatabase.Get()));
+        // On Update runs before this search. Report the last result, not the final graph pose.
+        if (UE_LOG_ACTIVE(LogTemp, VeryVerbose))
+        {
+            FPoseSearchBlueprintResult LastResult;
+            bool bValid = false;
+            UMotionMatchingAnimNodeLibrary::GetMotionMatchingSearchResult(MotionNode, LastResult, bValid);
+            UE_LOG(LogTemp, VeryVerbose, TEXT("[GuardPose] frame=%lld instance=%s requested=%s valid=%d lastDB=%s lastAnim=%s time=%.3f"),
+                static_cast<long long>(GFrameCounter), *GetName(), *GetNameSafe(DefenseDatabase.Get()), bValid,
+                bValid ? *GetNameSafe(LastResult.SelectedDatabase.Get()) : TEXT("None"),
+                bValid ? *GetNameSafe(LastResult.SelectedAnim.Get()) : TEXT("None"), bValid ? LastResult.SelectedTime : -1.0f);
+        }
         UMotionMatchingAnimNodeLibrary::SetDatabaseToSearch(MotionNode, DefenseDatabase.Get(),
             EPoseSearchInterruptMode::InterruptOnDatabaseChangeAndInvalidateContinuingPose);
         return true;

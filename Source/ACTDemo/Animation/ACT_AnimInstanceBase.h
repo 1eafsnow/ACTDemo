@@ -53,6 +53,8 @@ protected:
 private:
     void SetGuardSourceUpdates(bool bEnabled);
 
+    float EnemySlowTime = 0.0f;
+    bool bTraceEnemyGait = false;
     bool bUpdatingGuardSource = false;
     TArray<FName> OverriddenGuardSlots;
 };

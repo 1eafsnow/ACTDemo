@@ -9,6 +9,7 @@
 #include "CoreGlobals.h"
 #include "AbilitySystemComponent.h"
 #include "Character/ACT_CharacterBase.h"
+#include "Character/ACT_EnemyCharacter.h"
 #include "Weapon/ACT_EquipmentComponent.h"
 #include "Weapon/ACT_Weapon.h"
 #include "Weapon/ACT_WeaponData.h"
@@ -64,6 +65,9 @@ void UACT_AnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
 {
     Super::NativeUpdateAnimation(DeltaSeconds);
 
+    const float PreviousSlowTime = EnemySlowTime;
+    EnemySlowTime = 0.0f;
+    bTraceEnemyGait = false;
     bUseDefenseLocomotion = false;
     bIsDefending = false;
     DefenseDatabase = nullptr;
@@ -92,6 +96,8 @@ void UACT_AnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
     }
 
     GroundSpeed = OwnerCharacter->GetVelocity().Size2D();
+    const bool bEnemy = OwnerCharacter->IsA<AACT_EnemyCharacter>() && !OwnerCharacter->IsPlayerControlled();
+    bTraceEnemyGait = bEnemy && (GroundSpeed > 1.0f || PreviousDatabase);
     if (const AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(OwnerCharacter))
     {
         const UAbilitySystemComponent* ASC = Avatar->GetAbilitySystemComponent();
@@ -119,13 +125,25 @@ void UACT_AnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
             {
                 ActiveLocomotionDatabase = DefenseDatabase;
             }
-            else if (Movement->IsMovingOnGround() && GroundSpeed > 1.0f)
+            else if (Movement->IsMovingOnGround())
             {
                 const float EnterSpeed = FMath::Max(1.0f, Weapon->RunEnterSpeed);
                 const float ExitSpeed = FMath::Clamp(Weapon->RunExitSpeed, 0.0f, EnterSpeed);
                 const bool bWasRunning = PreviousDatabase && PreviousDatabase == Weapon->RunDatabase.Get();
-                const bool bRun = GroundSpeed >= EnterSpeed || (bWasRunning && GroundSpeed > ExitSpeed);
-                ActiveLocomotionDatabase = bRun ? Weapon->RunDatabase : Weapon->WalkDatabase;
+                const bool bMoving = GroundSpeed > 1.0f;
+                bool bRun = bMoving && (GroundSpeed >= EnterSpeed || (bWasRunning && GroundSpeed > ExitSpeed));
+
+                // Brief path updates can drop speed for one frame. Keep the run cycle
+                // through a short dip, with a tighter limit at a full stop.
+                if (bEnemy && bWasRunning && !bRun)
+                {
+                    EnemySlowTime = PreviousSlowTime + DeltaSeconds;
+                    bRun = EnemySlowTime < (bMoving ? 0.12f : 0.045f);
+                }
+                if (bRun || bMoving)
+                {
+                    ActiveLocomotionDatabase = bRun ? Weapon->RunDatabase : Weapon->WalkDatabase;
+                }
             }
         }
     }
@@ -146,19 +164,22 @@ bool UACT_AnimInstanceBase::UpdateDefenseLocomotion(const FAnimNodeReference& No
         return false;
     }
 
+    // On Update exposes the preceding search result, before the new request.
+    if ((bUseDefenseLocomotion || bTraceEnemyGait) && UE_LOG_ACTIVE(LogTemp, VeryVerbose))
+    {
+        FPoseSearchBlueprintResult LastResult;
+        bool bValid = false;
+        UMotionMatchingAnimNodeLibrary::GetMotionMatchingSearchResult(MotionNode, LastResult, bValid);
+        UE_LOG(LogTemp, VeryVerbose, TEXT("[%s] frame=%lld instance=%s speed=%.1f requested=%s valid=%d lastDB=%s lastAnim=%s time=%.3f"),
+            bUseDefenseLocomotion ? TEXT("GuardPose") : TEXT("EnemyGait"),
+            static_cast<long long>(GFrameCounter), *GetName(), GroundSpeed,
+            ActiveLocomotionDatabase ? *GetNameSafe(ActiveLocomotionDatabase.Get()) : TEXT("Default"), bValid,
+            bValid ? *GetNameSafe(LastResult.SelectedDatabase.Get()) : TEXT("None"),
+            bValid ? *GetNameSafe(LastResult.SelectedAnim.Get()) : TEXT("None"), bValid ? LastResult.SelectedTime : -1.0f);
+    }
+
     if (ActiveLocomotionDatabase)
     {
-        // On Update runs before this search. Report the last result, not the final graph pose.
-        if (bUseDefenseLocomotion && UE_LOG_ACTIVE(LogTemp, VeryVerbose))
-        {
-            FPoseSearchBlueprintResult LastResult;
-            bool bValid = false;
-            UMotionMatchingAnimNodeLibrary::GetMotionMatchingSearchResult(MotionNode, LastResult, bValid);
-            UE_LOG(LogTemp, VeryVerbose, TEXT("[GuardPose] frame=%lld instance=%s requested=%s valid=%d lastDB=%s lastAnim=%s time=%.3f"),
-                static_cast<long long>(GFrameCounter), *GetName(), *GetNameSafe(DefenseDatabase.Get()), bValid,
-                bValid ? *GetNameSafe(LastResult.SelectedDatabase.Get()) : TEXT("None"),
-                bValid ? *GetNameSafe(LastResult.SelectedAnim.Get()) : TEXT("None"), bValid ? LastResult.SelectedTime : -1.0f);
-        }
         UMotionMatchingAnimNodeLibrary::SetDatabaseToSearch(MotionNode, ActiveLocomotionDatabase.Get(),
             EPoseSearchInterruptMode::InterruptOnDatabaseChangeAndInvalidateContinuingPose);
         return bUseDefenseLocomotion;

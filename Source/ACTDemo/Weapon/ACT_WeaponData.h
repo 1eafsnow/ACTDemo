@@ -48,7 +48,7 @@ public:
 
     // Measured from the physical press, not from a buffered ability activation.
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Perfect Defense", meta = (ClampMin = "0", Units = "s"))
-    float PerfectBlockWindow = 0.18f;
+    float PerfectBlockWindow = 0.4f;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Perfect Defense")
     TObjectPtr<UAnimMontage> PerfectBlockMontage;

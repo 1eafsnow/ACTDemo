@@ -67,6 +67,8 @@ void UACT_AnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
     bUseDefenseLocomotion = false;
     bIsDefending = false;
     DefenseDatabase = nullptr;
+    UPoseSearchDatabase* PreviousDatabase = ActiveLocomotionDatabase.Get();
+    ActiveLocomotionDatabase = nullptr;
     const ACharacter* OwnerCharacter = Cast<ACharacter>(TryGetPawnOwner());
 
     if (!OwnerCharacter)
@@ -89,6 +91,7 @@ void UACT_AnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
         return;
     }
 
+    GroundSpeed = OwnerCharacter->GetVelocity().Size2D();
     if (const AACT_CharacterBase* Avatar = Cast<AACT_CharacterBase>(OwnerCharacter))
     {
         const UAbilitySystemComponent* ASC = Avatar->GetAbilitySystemComponent();
@@ -96,7 +99,7 @@ void UACT_AnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
         bIsDefending = ASC && ASC->HasMatchingGameplayTag(DefendingTag);
         const UACT_EquipmentComponent* Equipment = Avatar->GetEquipmentComponent();
         const UACT_WeaponData* Weapon = Equipment ? Equipment->GetWeaponData() : nullptr;
-        if (Weapon)
+        if (IsValid(Weapon) && IsValid(Equipment->GetEquippedWeapon()))
         {
             DefenseDatabase = Weapon->DefenseDatabase;
             if (bIsDefending && UE_LOG_ACTIVE(LogTemp, VeryVerbose))
@@ -110,13 +113,25 @@ void UACT_AnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
             bUseDefenseLocomotion = bIsDefending
                 && ASC->HasMatchingGameplayTag(ACTTags::State_Blocking)
                 && Movement->IsMovingOnGround() && Weapon->bCanDefend
-                && IsValid(Equipment->GetEquippedWeapon()) && IsValid(DefenseDatabase.Get());
+                && IsValid(DefenseDatabase.Get());
+
+            if (bUseDefenseLocomotion)
+            {
+                ActiveLocomotionDatabase = DefenseDatabase;
+            }
+            else if (Movement->IsMovingOnGround() && GroundSpeed > 1.0f)
+            {
+                const float EnterSpeed = FMath::Max(1.0f, Weapon->RunEnterSpeed);
+                const float ExitSpeed = FMath::Clamp(Weapon->RunExitSpeed, 0.0f, EnterSpeed);
+                const bool bWasRunning = PreviousDatabase && PreviousDatabase == Weapon->RunDatabase.Get();
+                const bool bRun = GroundSpeed >= EnterSpeed || (bWasRunning && GroundSpeed > ExitSpeed);
+                ActiveLocomotionDatabase = bRun ? Weapon->RunDatabase : Weapon->WalkDatabase;
+            }
         }
     }
 
     // Start updating under the entry montage, before a perfect block can replace it.
     SetGuardSourceUpdates(bUseDefenseLocomotion);
-    GroundSpeed = OwnerCharacter->GetVelocity().Size2D();
     bIsInAir = Movement->IsFalling();
     bHasAcceleration = !Movement->GetCurrentAcceleration().IsNearlyZero();
 }
@@ -131,10 +146,10 @@ bool UACT_AnimInstanceBase::UpdateDefenseLocomotion(const FAnimNodeReference& No
         return false;
     }
 
-    if (bUseDefenseLocomotion && DefenseDatabase)
+    if (ActiveLocomotionDatabase)
     {
         // On Update runs before this search. Report the last result, not the final graph pose.
-        if (UE_LOG_ACTIVE(LogTemp, VeryVerbose))
+        if (bUseDefenseLocomotion && UE_LOG_ACTIVE(LogTemp, VeryVerbose))
         {
             FPoseSearchBlueprintResult LastResult;
             bool bValid = false;
@@ -144,9 +159,9 @@ bool UACT_AnimInstanceBase::UpdateDefenseLocomotion(const FAnimNodeReference& No
                 bValid ? *GetNameSafe(LastResult.SelectedDatabase.Get()) : TEXT("None"),
                 bValid ? *GetNameSafe(LastResult.SelectedAnim.Get()) : TEXT("None"), bValid ? LastResult.SelectedTime : -1.0f);
         }
-        UMotionMatchingAnimNodeLibrary::SetDatabaseToSearch(MotionNode, DefenseDatabase.Get(),
+        UMotionMatchingAnimNodeLibrary::SetDatabaseToSearch(MotionNode, ActiveLocomotionDatabase.Get(),
             EPoseSearchInterruptMode::InterruptOnDatabaseChangeAndInvalidateContinuingPose);
-        return true;
+        return bUseDefenseLocomotion;
     }
 
     UMotionMatchingAnimNodeLibrary::ResetDatabasesToSearch(MotionNode, EPoseSearchInterruptMode::InterruptOnDatabaseChange);

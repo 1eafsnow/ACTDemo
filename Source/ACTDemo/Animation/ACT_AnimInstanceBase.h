@@ -21,7 +21,7 @@ public:
     virtual void NativeUninitializeAnimation() override;
     virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 
-    // Call from the locomotion Motion Matching node's On Update function.
+    // Existing On Update binding handles all weapon gaits. Return value still indicates defense.
     UFUNCTION(BlueprintCallable, Category = "Animation|Defense", meta = (BlueprintThreadSafe))
     bool UpdateDefenseLocomotion(const FAnimNodeReference& Node);
 
@@ -34,6 +34,9 @@ protected:
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation|Defense")
     TObjectPtr<UPoseSearchDatabase> DefenseDatabase;
+
+    UPROPERTY(Transient, VisibleAnywhere, BlueprintReadOnly, Category = "Animation|Movement")
+    TObjectPtr<UPoseSearchDatabase> ActiveLocomotionDatabase;
 
     // Horizontal movement speed in centimeters per second.
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation|Movement")

@@ -22,6 +22,19 @@ class ACTDEMO_API UACT_WeaponData : public UDataAsset
 	GENERATED_BODY()
 
 public:
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Locomotion")
+    TObjectPtr<UPoseSearchDatabase> WalkDatabase;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Locomotion")
+    TObjectPtr<UPoseSearchDatabase> RunDatabase;
+
+    // Horizontal speed in cm/s. Separate thresholds prevent rapid gait changes.
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Locomotion", meta = (ClampMin = "1.0"))
+    float RunEnterSpeed = 300.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Locomotion", meta = (ClampMin = "0.0"))
+    float RunExitSpeed = 260.0f;
+
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Defense")
     bool bCanDefend = true;
 

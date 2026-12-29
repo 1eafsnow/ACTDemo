@@ -4,6 +4,7 @@
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "AbilitySystemComponent.h"
+#include "AlphaBlend.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Combat/ACT_DamageComponent.h"
@@ -144,7 +145,19 @@ void UACT_GameplayAbility_Defend::ReactToBlock(FGameplayEventData Payload)
         UAnimInstance* Anim = CurrentActorInfo->GetAnimInstance();
         if (Anim && Weapon && Weapon->PerfectBlockMontage)
         {
-            if (Anim->Montage_Play(Weapon->PerfectBlockMontage.Get(), 1.0f, EMontagePlayReturnType::MontageLength, 0.0f, false) > 0.0f)
+            // Stop entry while it is still addressable, before the same slot group takes over.
+            StopGuardMontages();
+            if (!IsActive() || bEndingGuard || !bBlocking)
+            {
+                return;
+            }
+
+            UAnimMontage* Parry = Weapon->PerfectBlockMontage.Get();
+            FAlphaBlendArgs ParryBlend;
+            ParryBlend.BlendOption = Parry->BlendIn.GetBlendOption();
+            ParryBlend.CustomCurve = Parry->BlendIn.GetCustomCurve();
+            ParryBlend.BlendTime = FMath::Min(0.04f, Parry->BlendIn.GetBlendTime());
+            if (Anim->Montage_PlayWithBlendIn(Parry, ParryBlend, 1.0f, EMontagePlayReturnType::MontageLength, 0.0f, false) > 0.0f)
             {
                 if (!IsActive() || bEndingGuard || !bBlocking)
                 {
@@ -159,8 +172,6 @@ void UACT_GameplayAbility_Defend::ReactToBlock(FGameplayEventData Payload)
                 GetAbilitySystemComponentFromActorInfo()->AddLooseGameplayTag(ACTTags::State_Staggered_PerfectBlock);
                 Avatar->ConsumeMovementInputVector();
                 Avatar->GetCombatInput()->ClearPendingPress();
-                // Keep guard locomotion continuous. Damage resolution checks the lock separately.
-                StopGuardMontages();
                 return;
             }
         }

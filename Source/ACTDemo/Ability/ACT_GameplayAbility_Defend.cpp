@@ -180,11 +180,7 @@ void UACT_GameplayAbility_Defend::ReactToBlock(FGameplayEventData Payload)
     {
         return;
     }
-    if (StartMontage && FeedbackMontage->GetGroupName() == StartMontage->GetGroupName())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("Block feedback requires a separate montage slot group."));
-        return;
-    }
+    // Same-group feedback may replace the entry montage without ending guard.
     if (UAnimInstance* Anim = CurrentActorInfo->GetAnimInstance())
     {
         Anim->Montage_Play(FeedbackMontage, 1.0f, EMontagePlayReturnType::MontageLength, 0.0f, false);

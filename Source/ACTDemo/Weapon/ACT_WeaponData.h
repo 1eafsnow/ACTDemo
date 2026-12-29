@@ -55,7 +55,7 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Defense")
     TObjectPtr<UAnimMontage> DefendEndMontage;
 
-    // Use a separate slot group for the overlay.
+    // May share the upper-body slot with DefendStartMontage.
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Defense")
     TObjectPtr<UAnimMontage> BlockReactMontage;
 

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "AIController.h"
+#include "AI/ACT_DuelPlanner.h"
 #include "ACT_AIController.generated.h"
 
 UCLASS()
@@ -19,6 +20,18 @@ protected:
 
 private:
     void UpdateCombat();
+    void UpdateDuel(class AACT_CharacterBase* Fighter, AACT_CharacterBase* Opponent, double Now);
+    void ResetDuel();
+    void ReleaseGuard();
+    void MoveInDuel(const FVector& Destination, double Now);
+
+    ACTDuel::FPlanner Duel;
+    TWeakObjectPtr<APawn> DuelTarget;
+    double NextMoveTime = 0.0;
+    double NextSideChange = 0.0;
+    float CircleSide = 1.0f;
+    bool bGuarding = false;
+    bool bFinishingAttack = false;
 
     UPROPERTY()
     TObjectPtr<class UAISenseConfig_Sight> Sight;

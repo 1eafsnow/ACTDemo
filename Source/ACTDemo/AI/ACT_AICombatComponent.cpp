@@ -23,10 +23,15 @@ void UACT_AICombatComponent::UpdateCooldown()
     }
 }
 
+bool UACT_AICombatComponent::IsAttackReady() const
+{
+    return !bWaitingForAttackEnd && GetWorld()->GetTimeSeconds() >= NextAttackTime;
+}
+
 bool UACT_AICombatComponent::TryAttack(AActor* Target)
 {
     UpdateCooldown();
-    if (!IsInRange(Target) || IsAttacking() || GetWorld()->GetTimeSeconds() < NextAttackTime)
+    if (!IsInRange(Target) || IsAttacking() || !IsAttackReady())
     {
         return false;
     }

@@ -1,5 +1,9 @@
 #include "Controller/ACT_AIController.h"
 #include "Combat/ACT_CombatStateComponent.h"
+#include "Combat/ACT_DamageComponent.h"
+#include "Combat/ACT_AttackComponent.h"
+#include "Combat/ACT_GameplayTags.h"
+#include "AbilitySystemBlueprintLibrary.h"
 #include "Character/ACT_CharacterBase.h"
 #include "AI/ACT_AICombatComponent.h"
 #include "Ability/ACT_AttributeSet.h"
@@ -47,7 +51,7 @@ void AACT_AIController::OnPossess(APawn* InPawn)
     GetPerceptionComponent()->ConfigureSense(*Sight);
     GetPerceptionComponent()->RequestStimuliListenerUpdate();
 
-    if (Combat->BehaviorTree && Combat->BehaviorTree->BlackboardAsset)
+    if (!Combat->bUseDuelTactics && Combat->BehaviorTree && Combat->BehaviorTree->BlackboardAsset)
     {
         UBlackboardComponent* Board = nullptr;
         if (UseBlackboard(Combat->BehaviorTree->BlackboardAsset, Board))
@@ -64,6 +68,7 @@ void AACT_AIController::OnUnPossess()
 {
     GetWorldTimerManager().ClearTimer(UpdateTimer);
     ClearFocus(EAIFocusPriority::Gameplay);
+    ResetDuel();
     Target.Reset();
     Combat = nullptr;
     bVisible = bReturning = bUsingTree = false;
@@ -88,6 +93,7 @@ void AACT_AIController::UpdateCombat()
     ACharacter* Unit = GetCharacter();
     if (!Combat || !IsLivingCombatant(Unit))
     {
+        ResetDuel();
         GetWorldTimerManager().ClearTimer(UpdateTimer);
         StopMovement();
         ClearFocus(EAIFocusPriority::Gameplay);
@@ -98,9 +104,10 @@ void AACT_AIController::UpdateCombat()
         return;
     }
 
-    const AACT_CharacterBase* Fighter = Cast<AACT_CharacterBase>(Unit);
+    AACT_CharacterBase* Fighter = Cast<AACT_CharacterBase>(Unit);
     if (Fighter && Fighter->GetCombatState()->IsLocked())
     {
+        ResetDuel();
         StopMovement();
         return;
     }
@@ -152,7 +159,23 @@ void AACT_AIController::UpdateCombat()
         Target.Reset();
     }
 
-    const bool bClose = Best && Combat->IsInRange(Best) && LineOfSightTo(Best);
+    const bool bHasSight = Best && LineOfSightTo(Best);
+    const bool bClose = bHasSight && Combat->IsInRange(Best);
+    if (Combat->bUseDuelTactics && !bUsingTree)
+    {
+        const float Reach = FMath::Max(Combat->AttackRange, 1.0f);
+        const float EngageDistance = Reach * (DuelTarget.IsValid() ? 2.6f : 2.1f);
+        if (bHasSight && Fighter && BestDistance <= EngageDistance)
+        {
+            UpdateDuel(Fighter, CastChecked<AACT_CharacterBase>(Best), Now);
+            return;
+        }
+        if (DuelTarget.IsValid() || bGuarding)
+        {
+            ResetDuel();
+            StopMovement();
+        }
+    }
     const bool bAttacking = Combat->IsAttacking();
     UCharacterMovementComponent* Movement = Unit->GetCharacterMovement();
     if (!bAttacking)
@@ -208,4 +231,175 @@ void AACT_AIController::UpdateCombat()
         MoveGoal = Destination;
         MoveToLocation(Destination, Radius, false, true, true, false, nullptr, false);
     }
+}
+
+
+void AACT_AIController::ReleaseGuard()
+{
+    if (!bGuarding)
+    {
+        return;
+    }
+    bGuarding = false;
+    if (APawn* Unit = GetPawn())
+    {
+        FGameplayEventData Payload;
+        Payload.EventTag = ACTTags::Event_Defend_Release;
+        Payload.Target = Unit;
+        UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(Unit, Payload.EventTag, Payload);
+    }
+}
+
+void AACT_AIController::ResetDuel()
+{
+    ReleaseGuard();
+    Duel = ACTDuel::FPlanner();
+    DuelTarget.Reset();
+    bFinishingAttack = false;
+    NextMoveTime = 0.0;
+    NextSideChange = 0.0;
+}
+
+void AACT_AIController::MoveInDuel(const FVector& Destination, double Now)
+{
+    if (Now < NextMoveTime)
+    {
+        return;
+    }
+
+    NextMoveTime = Now + 0.25;
+    if (GetMoveStatus() != EPathFollowingStatus::Idle && FVector::Dist2D(MoveGoal, Destination) < 45.0)
+    {
+        return;
+    }
+
+    MoveGoal = Destination;
+    const auto Result = MoveToLocation(Destination, 15.0f, false, true, true, true, nullptr, false);
+    if (Result == EPathFollowingRequestResult::Failed)
+    {
+        CircleSide *= -1.0f;
+        NextSideChange = Now + 1.0;
+    }
+}
+
+void AACT_AIController::UpdateDuel(AACT_CharacterBase* Fighter, AACT_CharacterBase* Opponent, double Now)
+{
+    using ACTDuel::EAction;
+    if (DuelTarget.Get() != Opponent)
+    {
+        ResetDuel();
+        StopMovement();
+        DuelTarget = Opponent;
+    }
+
+    UCharacterMovementComponent* Movement = Fighter->GetCharacterMovement();
+    Movement->bOrientRotationToMovement = false;
+    SetFocus(Opponent);
+    if (Combat->IsAttacking())
+    {
+        Movement->bUseControllerDesiredRotation = false;
+        bFinishingAttack = true;
+        return;
+    }
+
+    Movement->bUseControllerDesiredRotation = true;
+    if (!bGuarding)
+    {
+        Movement->MaxWalkSpeed = Combat->CombatMoveSpeed;
+    }
+    if (bFinishingAttack)
+    {
+        bFinishingAttack = false;
+        Duel.AfterAttack(Now, Combat->ObservationTime);
+    }
+
+    const FVector EnemyLocation = Opponent->GetActorLocation();
+    const FVector Away = (Fighter->GetActorLocation() - EnemyLocation).GetSafeNormal2D();
+    const float Reach = FMath::Max(1.0f, Combat->AttackRange);
+    const float Distance = Fighter->GetDistanceTo(Opponent);
+    const UAbilitySystemComponent* OtherASC = Opponent->GetAbilitySystemComponent();
+    const bool bSwing = Opponent->GetAttackComponent()->IsComboActive();
+    const bool bRecovering = bSwing && Opponent->GetAttackComponent()->OnRecoveryCancel.IsBound();
+    const bool bThreat = bSwing && !bRecovering && Distance <= Reach * 1.55f
+        && FVector::DotProduct(Opponent->GetActorForwardVector(), Away) > 0.25;
+    const bool bOpening = bRecovering || Opponent->GetCombatState()->IsLocked();
+    const ACTDuel::FObservation View{
+        Now, Distance / Reach, Combat->IsAttackReady() && Fighter->GetCombatState()->CanAttack(),
+        bThreat, bOpening, OtherASC->HasMatchingGameplayTag(ACTTags::State_Dodging),
+        Fighter->GetCombatState()->CanDefend() && Fighter->GetDamageComponent()->GetGuardWeapon(),
+        OtherASC->HasMatchingGameplayTag(ACTTags::State_Blocking),
+        Combat->ReactionDelay, Combat->GuardChance, Combat->ObservationTime
+    };
+
+    const EAction Previous = Duel.Action;
+    EAction Action = Duel.Decide(View, FMath::FRand());
+    if (Action != Previous)
+    {
+        NextMoveTime = 0.0;
+    }
+    if (bGuarding && !Fighter->GetAbilitySystemComponent()->HasMatchingGameplayTag(ACTTags::State_Blocking))
+    {
+        bGuarding = false;
+        if (Action == EAction::Guard)
+        {
+            Action = Duel.Choose(EAction::Retreat, Now + 0.45);
+        }
+    }
+    if (Action != EAction::Guard)
+    {
+        ReleaseGuard();
+    }
+    if (Action == EAction::Guard && !bGuarding)
+    {
+        // Direct activation avoids arming the player's timed perfect-block input.
+        bGuarding = Fighter->TryActivateAbilityByTag(ACTTags::Ability_Defend)
+            && Fighter->GetAbilitySystemComponent()->HasMatchingGameplayTag(ACTTags::State_Blocking);
+        if (!bGuarding)
+        {
+            Action = Duel.Choose(EAction::Retreat, Now + 0.45);
+        }
+    }
+
+    if (Action == EAction::Watch || Action == EAction::Guard || Action == EAction::Strike)
+    {
+        if (GetMoveStatus() != EPathFollowingStatus::Idle)
+        {
+            StopMovement();
+        }
+        if (Action == EAction::Strike && TryAttackTarget())
+        {
+            bFinishingAttack = true;
+            Movement->bUseControllerDesiredRotation = false;
+        }
+        return;
+    }
+
+    FVector Goal;
+    if (Action == EAction::Advance)
+    {
+        if (Distance > Reach * 1.6f)
+        {
+            Movement->MaxWalkSpeed = Combat->ChaseSpeed;
+        }
+        Goal = EnemyLocation + Away * (Reach * 0.78f);
+    }
+    else if (Action == EAction::Retreat)
+    {
+        Goal = Fighter->GetActorLocation() + Away * (Reach * 0.7f);
+    }
+    else
+    {
+        if (Now >= NextSideChange)
+        {
+            CircleSide = FMath::RandBool() ? 1.0f : -1.0f;
+            NextSideChange = Now + FMath::FRandRange(1.5f, 3.0f);
+        }
+        const FVector Radial = Away.RotateAngleAxis(40.0f * CircleSide, FVector::UpVector);
+        Goal = EnemyLocation + Radial * (Reach * Combat->CircleRangeScale);
+    }
+    if (FVector::Dist2D(Goal, Home) > Combat->MaxChaseDistance)
+    {
+        Goal = EnemyLocation + Away * (Reach * 0.8f);
+    }
+    MoveInDuel(Goal, Now);
 }

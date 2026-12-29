@@ -46,6 +46,23 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Combat", meta = (ClampMin = "0"))
     float AttackIntervalMax = 2.5f;
 
+    // The built-in duel controller replaces the optional behavior tree when enabled.
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Duel")
+    bool bUseDuelTactics = true;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Duel", meta = (ClampMin = "0.1", Units = "s"))
+    float ObservationTime = 1.6f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Duel", meta = (ClampMin = "0", Units = "s"))
+    float ReactionDelay = 0.2f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Duel", meta = (ClampMin = "0", ClampMax = "1"))
+    float GuardChance = 0.6f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Duel", meta = (ClampMin = "1", ClampMax = "1.8"))
+    float CircleRangeScale = 1.3f;
+
+    bool IsAttackReady() const;
     bool IsAttacking() const;
     bool IsInRange(const AActor* Target) const;
     bool TryAttack(AActor* Target);

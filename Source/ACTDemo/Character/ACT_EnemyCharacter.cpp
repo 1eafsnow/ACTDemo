@@ -3,6 +3,7 @@
 #include "Components/WidgetComponent.h"
 #include "UI/ACT_EnemyStatusWidget.h"
 #include "Ability/ACT_AttributeSet.h"
+#include "Ability/ACT_GameplayAbility_Defend.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "AI/ACT_AICombatComponent.h"
@@ -27,6 +28,17 @@ AACT_EnemyCharacter::AACT_EnemyCharacter()
 
 void AACT_EnemyCharacter::BeginPlay()
 {
+    if (HasAuthority() && AICombat->bUseDuelTactics && AICombat->GuardChance > 0.0f)
+    {
+        const bool bHasGuard = DefaultAbilities.ContainsByPredicate([](const TSubclassOf<UGameplayAbility>& Ability)
+        {
+            return Ability && Ability->IsChildOf(UACT_GameplayAbility_Defend::StaticClass());
+        });
+        if (!bHasGuard)
+        {
+            DefaultAbilities.Add(UACT_GameplayAbility_Defend::StaticClass());
+        }
+    }
     Super::BeginPlay();
     if (GetNetMode() == NM_DedicatedServer)
     {

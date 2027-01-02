@@ -66,6 +66,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Combo")
     void OpenInputWindow();
 
+    DECLARE_MULTICAST_DELEGATE_OneParam(FOnFirstComboWindow, int32);
+    FOnFirstComboWindow OnFirstComboWindow;
+
     UFUNCTION(BlueprintCallable, Category = "Combo")
     void CloseInputWindow();
 
@@ -133,6 +136,8 @@ private:
     FName PendingNodeId = NAME_None;
     FName QueuedNodeId = NAME_None;
     bool bInputWindowOpen = false;
+    bool bWindowAnnounced = false;
+    int32 ConfirmedAttackCount = 0;
 
     UPROPERTY(Transient)
     TObjectPtr<UACT_ComboData> ResumeComboData = nullptr;

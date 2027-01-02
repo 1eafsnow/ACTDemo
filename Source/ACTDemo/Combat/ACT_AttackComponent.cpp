@@ -179,6 +179,12 @@ void UACT_AttackComponent::OpenInputWindow()
     }
 
     bInputWindowOpen = true;
+    if (!bWindowAnnounced)
+    {
+        // The listener may synchronously advance the montage to the next section.
+        bWindowAnnounced = true;
+        OnFirstComboWindow.Broadcast(ConfirmedAttackCount);
+    }
 }
 
 void UACT_AttackComponent::CloseInputWindow()
@@ -226,6 +232,8 @@ bool UACT_AttackComponent::ConfirmAttack(bool bAccepted)
         return false;
     }
 
+    ++ConfirmedAttackCount;
+    bWindowAnnounced = false;
     CurrentNodeId = PendingNodeId;
     PendingNodeId = NAME_None;
     QueuedNodeId = NAME_None;
@@ -316,6 +324,8 @@ FName UACT_AttackComponent::FindNextNode(FGameplayTag InputTag) const
 
 void UACT_AttackComponent::ResetState()
 {
+    ConfirmedAttackCount = 0;
+    bWindowAnnounced = false;
     ActiveComboData = nullptr;
     CurrentNodeId = NAME_None;
     PendingNodeId = NAME_None;

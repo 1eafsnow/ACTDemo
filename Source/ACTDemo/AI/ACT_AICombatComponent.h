@@ -69,6 +69,16 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Duel", meta = (ClampMin = "1", ClampMax = "1.8"))
     float CircleRangeScale = 1.3f;
 
+    // Includes the opening strike. The weapon's combo graph may end sooner.
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Combo", meta = (ClampMin = "1", ClampMax = "12"))
+    int32 MaxComboHits = 3;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Combo", meta = (ClampMin = "0", ClampMax = "1"))
+    float ComboContinueChance = 0.8f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AI|Combo", meta = (ClampMin = "0.1"))
+    float ComboRangeScale = 1.2f;
+
     bool IsAttackReady() const;
     bool IsAttacking() const;
     bool IsInRange(const AActor* Target) const;

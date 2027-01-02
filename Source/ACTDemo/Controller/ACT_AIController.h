@@ -21,6 +21,8 @@ protected:
 
 private:
     void UpdateCombat();
+    void HandleComboWindow(int32 ConfirmedHits);
+    TWeakObjectPtr<APawn> ComboTarget;
     void UpdateDuel(class AACT_CharacterBase* Fighter, AACT_CharacterBase* Opponent, double Now);
     void ResetDuel();
     void ReleaseGuard();

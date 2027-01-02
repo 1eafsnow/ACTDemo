@@ -45,6 +45,11 @@ void AACT_AIController::OnPossess(APawn* InPawn)
         return;
     }
 
+    if (UACT_AttackComponent* Attack = InPawn->FindComponentByClass<UACT_AttackComponent>())
+    {
+        Attack->OnFirstComboWindow.AddUObject(this, &AACT_AIController::HandleComboWindow);
+    }
+
     DesiredMoveSpeed = Combat->CombatMoveSpeed;
     if (ACharacter* Unit = GetCharacter())
     {
@@ -111,6 +116,14 @@ void AACT_AIController::OnUnPossess()
             NavProps->bUseAccelerationForPaths = bPreviousPathAcceleration;
         }
     }
+    if (APawn* Unit = GetPawn())
+    {
+        if (UACT_AttackComponent* Attack = Unit->FindComponentByClass<UACT_AttackComponent>())
+        {
+            Attack->OnFirstComboWindow.RemoveAll(this);
+        }
+    }
+    ComboTarget.Reset();
     Target.Reset();
     Combat = nullptr;
     bVisible = bReturning = bUsingTree = false;
@@ -127,7 +140,43 @@ bool AACT_AIController::TryAttackTarget()
     {
         StopMovement();
     }
-    return Combat->TryAttack(Target.Get());
+    if (!Combat->TryAttack(Target.Get()))
+    {
+        return false;
+    }
+    ComboTarget = Target;
+    return true;
+}
+
+void AACT_AIController::HandleComboWindow(int32 ConfirmedHits)
+{
+    AACT_CharacterBase* Fighter = Cast<AACT_CharacterBase>(GetPawn());
+    AACT_CharacterBase* Opponent = Cast<AACT_CharacterBase>(ComboTarget.Get());
+    if (!Combat || !bVisible || !IsLivingCombatant(Fighter) || !IsLivingCombatant(Opponent)
+        || Opponent != Target.Get() || ConfirmedHits >= Combat->MaxComboHits
+        || !Opponent->IsPlayerControlled() || Fighter->GetCombatState()->IsLocked())
+    {
+        return;
+    }
+
+    UACT_AttackComponent* Attack = Fighter->GetAttackComponent();
+    if (!Attack->IsComboActive() || !Attack->IsInputWindowOpen()
+        || Fighter->GetDistanceTo(Opponent) > Combat->AttackRange * Combat->ComboRangeScale
+        || Opponent->GetAbilitySystemComponent()->HasMatchingGameplayTag(ACTTags::State_Dodging))
+    {
+        return;
+    }
+
+    const FVector Direction = (Opponent->GetActorLocation() - Fighter->GetActorLocation()).GetSafeNormal2D();
+    if (FVector::DotProduct(Fighter->GetActorForwardVector(), Direction) < FMath::Cos(FMath::DegreesToRadians(Combat->AttackAngle))
+        || !LineOfSightTo(Opponent) || FMath::FRand() >= Combat->ComboContinueChance)
+    {
+        return;
+    }
+
+    // Reuse player buffering and section transitions without restarting the attack cooldown.
+    const bool bQueued = Attack->RequestLightAttackInDirection(ACTTags::Ability_Attack_Combo, ACTTags::Input_Attack_Light, Direction);
+    UE_LOG(LogTemp, Verbose, TEXT("[AICombo] %s hit=%d followUpAccepted=%d"), *GetNameSafe(Fighter), ConfirmedHits, bQueued);
 }
 
 void AACT_AIController::UpdateCombat()
@@ -154,6 +203,10 @@ void AACT_AIController::UpdateCombat()
         return;
     }
     Combat->UpdateCooldown();
+    if (!Combat->IsAttacking())
+    {
+        ComboTarget.Reset();
+    }
     const double Now = GetWorld()->GetTimeSeconds();
     const double Leash = Combat->MaxChaseDistance;
     const double HomeDistance = FVector::Dist2D(Unit->GetActorLocation(), Home);

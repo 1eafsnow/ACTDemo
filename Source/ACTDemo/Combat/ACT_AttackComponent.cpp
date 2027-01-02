@@ -2,6 +2,7 @@
 #include "Combat/ACT_GameplayTags.h"
 #include "Combat/ACT_CombatStateComponent.h"
 #include "Engine/World.h"
+#include "Debug/ACT_Debug.h"
 #include "Weapon/ACT_EquipmentComponent.h"
 #include "Weapon/ACT_Weapon.h"
 #include "Character/ACT_CharacterBase.h"
@@ -247,6 +248,19 @@ bool UACT_AttackComponent::ConfirmAttack(bool bAccepted)
     ++ConfirmedAttackCount;
     bDecisionMade = false;
     CurrentNodeId = PendingNodeId;
+    const APawn* Unit = Cast<APawn>(GetOwner());
+    if (Unit && !Unit->IsPlayerControlled())
+    {
+        const bool bBound = OnComboDecision.IsBound();
+        const FName NextLight = FindNextNode(ACTTags::Input_Attack_Light);
+        UE_LOG(LogTemp, Display, TEXT("[AICombo] confirmed owner=%s component=%s hit=%d node=%s nextLight=%s bound=%d"),
+            *GetNameSafe(Unit), *GetName(), ConfirmedAttackCount, *CurrentNodeId.ToString(), *NextLight.ToString(), bBound);
+        ACTDebug::Screen(FString::Printf(TEXT("[AICombo] %s -> %s bound=%d"), *CurrentNodeId.ToString(), *NextLight.ToString(), bBound), 73104, 2.0f);
+        if (!bBound)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[AICombo] No controller listener on %s"), *GetNameSafe(Unit));
+        }
+    }
     PendingNodeId = NAME_None;
     QueuedNodeId = NAME_None;
     bInputWindowOpen = false;
@@ -260,9 +274,10 @@ void UACT_AttackComponent::EndCombo()
         return;
     }
 
-    if (OnComboDecision.IsBound() && !bDecisionMade)
+    const APawn* Unit = Cast<APawn>(GetOwner());
+    if (!bDecisionMade && Unit && !Unit->IsPlayerControlled())
     {
-        UE_LOG(LogTemp, Log, TEXT("[AICombo] %s node=%s ended before decision. Check interruption and transition notifies."),
+        UE_LOG(LogTemp, Display, TEXT("[AICombo] %s node=%s ended before decision. Check interruption and transition notifies."),
             *GetNameSafe(GetOwner()), *CurrentNodeId.ToString());
     }
     CloseAttackWindows();

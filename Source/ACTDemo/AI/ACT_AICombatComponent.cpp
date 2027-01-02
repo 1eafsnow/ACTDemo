@@ -1,11 +1,13 @@
 #include "AI/ACT_AICombatComponent.h"
 #include "Combat/ACT_GameplayTags.h"
 #include "Combat/ACT_AttackComponent.h"
+#include "Character/ACT_CharacterBase.h"
 #include "Engine/World.h"
 
 bool UACT_AICombatComponent::IsAttacking() const
 {
-    const UACT_AttackComponent* Combo = GetOwner()->FindComponentByClass<UACT_AttackComponent>();
+    const AACT_CharacterBase* Fighter = Cast<AACT_CharacterBase>(GetOwner());
+    const UACT_AttackComponent* Combo = Fighter ? Fighter->GetAttackComponent() : nullptr;
     return Combo && Combo->IsComboActive();
 }
 
@@ -42,7 +44,8 @@ bool UACT_AICombatComponent::TryAttack(AActor* Target)
         return false;
     }
 
-    UACT_AttackComponent* Attack = GetOwner()->FindComponentByClass<UACT_AttackComponent>();
+    const AACT_CharacterBase* Fighter = Cast<AACT_CharacterBase>(GetOwner());
+    UACT_AttackComponent* Attack = Fighter ? Fighter->GetAttackComponent() : nullptr;
     if (!Attack || !Attack->RequestLightAttackInDirection(ACTTags::Ability_Attack_Combo, ACTTags::Input_Attack_Light, Direction) || !IsAttacking())
     {
         return false;

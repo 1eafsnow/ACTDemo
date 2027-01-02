@@ -161,6 +161,11 @@ void UACT_GameplayAbility_Combo::HandleComboEvent(FGameplayEventData Payload)
     {
         return;
     }
+    if (GetCombatAvatar() && !GetCombatAvatar()->IsPlayerControlled())
+    {
+        UE_LOG(LogTemp, Display, TEXT("[AICombo] node=%s event=%s"),
+            *ActiveAttack->GetCurrentNodeId().ToString(), *Payload.EventTag.ToString());
+    }
     if (Payload.EventTag == ACTTags::Event_Combo_Window_Open)
     {
         ActiveAttack->OpenInputWindow();
@@ -279,7 +284,7 @@ bool UACT_GameplayAbility_Combo::TransitionToAttack(const FACT_ComboNode& Attack
     AnimInstance->Montage_JumpToSection(AttackNode.SectionName, ActiveMontage);
     if (ActiveAttack && ActiveAttack->OnComboDecision.IsBound())
     {
-        UE_LOG(LogTemp, Log, TEXT("[AICombo] requested=%s current=%s"), *AttackNode.SectionName.ToString(),
+        UE_LOG(LogTemp, Display, TEXT("[AICombo] requested=%s current=%s"), *AttackNode.SectionName.ToString(),
             *AnimInstance->Montage_GetCurrentSection(ActiveMontage).ToString());
     }
     if (!ActiveAttack || !IsActive() || bEndingAbility)

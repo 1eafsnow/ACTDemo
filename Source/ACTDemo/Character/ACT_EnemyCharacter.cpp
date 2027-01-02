@@ -1,5 +1,7 @@
 #include "Character/ACT_EnemyCharacter.h"
 #include "Controller/ACT_AIController.h"
+#include "GameFramework/Controller.h"
+#include "Debug/ACT_Debug.h"
 #include "Components/WidgetComponent.h"
 #include "UI/ACT_EnemyStatusWidget.h"
 #include "Ability/ACT_AttributeSet.h"
@@ -40,11 +42,14 @@ void AACT_EnemyCharacter::BeginPlay()
         }
     }
     Super::BeginPlay();
+    UE_LOG(LogTemp, Display, TEXT("[AICombo] init v3 enemy=%s authority=%d controller=%s"),
+        *GetName(), HasAuthority(), *GetNameSafe(GetController()));
     if (GetNetMode() == NM_DedicatedServer)
     {
         return;
     }
 
+    ACTDebug::Screen(TEXT("[AICombo] v3 loaded"), 73103, 4.0f, FColor::Green);
     StatusWidgetComponent->InitWidget();
     UACT_EnemyStatusWidget* Widget = Cast<UACT_EnemyStatusWidget>(StatusWidgetComponent->GetUserWidgetObject());
     if (!Widget)

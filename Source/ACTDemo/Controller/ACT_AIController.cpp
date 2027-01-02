@@ -45,10 +45,7 @@ void AACT_AIController::OnPossess(APawn* InPawn)
         return;
     }
 
-    if (UACT_AttackComponent* Attack = InPawn->FindComponentByClass<UACT_AttackComponent>())
-    {
-        Attack->OnComboDecision.AddUObject(this, &AACT_AIController::HandleComboWindow);
-    }
+    BindComboDecision(InPawn);
 
     DesiredMoveSpeed = Combat->CombatMoveSpeed;
     if (ACharacter* Unit = GetCharacter())
@@ -116,18 +113,31 @@ void AACT_AIController::OnUnPossess()
             NavProps->bUseAccelerationForPaths = bPreviousPathAcceleration;
         }
     }
-    if (APawn* Unit = GetPawn())
-    {
-        if (UACT_AttackComponent* Attack = Unit->FindComponentByClass<UACT_AttackComponent>())
-        {
-            Attack->OnComboDecision.RemoveAll(this);
-        }
-    }
+    BindComboDecision(nullptr);
     ComboTarget.Reset();
     Target.Reset();
     Combat = nullptr;
     bVisible = bReturning = bUsingTree = false;
     Super::OnUnPossess();
+}
+
+void AACT_AIController::BindComboDecision(APawn* Unit)
+{
+    AACT_CharacterBase* Fighter = Cast<AACT_CharacterBase>(Unit);
+    UACT_AttackComponent* Attack = Fighter ? Fighter->GetAttackComponent() : nullptr;
+    if (ComboSource.Get() == Attack && (!Attack || Attack->OnComboDecision.IsBoundToObject(this)))
+    {
+        return;
+    }
+    if (ComboSource.IsValid())
+    {
+        ComboSource->OnComboDecision.RemoveAll(this);
+    }
+    ComboSource = Attack;
+    if (Attack)
+    {
+        Attack->OnComboDecision.AddUObject(this, &AACT_AIController::HandleComboWindow);
+    }
 }
 
 bool AACT_AIController::TryAttackTarget()
@@ -140,11 +150,14 @@ bool AACT_AIController::TryAttackTarget()
     {
         StopMovement();
     }
+    BindComboDecision(GetPawn());
+    const TWeakObjectPtr<APawn> PreviousTarget = ComboTarget;
+    ComboTarget = Target;
     if (!Combat->TryAttack(Target.Get()))
     {
+        ComboTarget = PreviousTarget;
         return false;
     }
-    ComboTarget = Target;
     return true;
 }
 
@@ -156,7 +169,7 @@ void AACT_AIController::HandleComboWindow(int32 ConfirmedHits)
         || !Opponent->IsPlayerControlled() || Fighter->GetCombatState()->IsLocked()
         || (Target.IsValid() && Opponent != Target.Get()))
     {
-        UE_LOG(LogTemp, Log, TEXT("[AICombo] hit=%d interrupted or target lost"), ConfirmedHits);
+        UE_LOG(LogTemp, Display, TEXT("[AICombo] hit=%d interrupted or target lost"), ConfirmedHits);
         return;
     }
 
@@ -186,7 +199,7 @@ void AACT_AIController::HandleComboWindow(int32 ConfirmedHits)
         Result = TEXT("no valid light transition or montage");
     }
 
-    UE_LOG(LogTemp, Log, TEXT("[AICombo] %s node=%s hit=%d distance=%.0f limit=%.0f result=%s"),
+    UE_LOG(LogTemp, Display, TEXT("[AICombo] %s node=%s hit=%d distance=%.0f limit=%.0f result=%s"),
         *GetNameSafe(Fighter), *Attack->GetCurrentNodeId().ToString(), ConfirmedHits, Distance, Limit, Result);
 }
 

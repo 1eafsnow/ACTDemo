@@ -66,8 +66,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Combo")
     void OpenInputWindow();
 
-    DECLARE_MULTICAST_DELEGATE_OneParam(FOnFirstComboWindow, int32);
-    FOnFirstComboWindow OnFirstComboWindow;
+    DECLARE_MULTICAST_DELEGATE_OneParam(FOnComboDecision, int32);
+    FOnComboDecision OnComboDecision;
+    bool QueueDirectedFollowUp(FGameplayTag InputTag, FVector Direction);
 
     UFUNCTION(BlueprintCallable, Category = "Combo")
     void CloseInputWindow();
@@ -136,7 +137,7 @@ private:
     FName PendingNodeId = NAME_None;
     FName QueuedNodeId = NAME_None;
     bool bInputWindowOpen = false;
-    bool bWindowAnnounced = false;
+    bool bDecisionMade = false;
     int32 ConfirmedAttackCount = 0;
 
     UPROPERTY(Transient)

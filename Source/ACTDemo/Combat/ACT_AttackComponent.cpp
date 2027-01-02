@@ -179,12 +179,16 @@ void UACT_AttackComponent::OpenInputWindow()
     }
 
     bInputWindowOpen = true;
-    if (!bWindowAnnounced)
+}
+
+bool UACT_AttackComponent::QueueDirectedFollowUp(FGameplayTag InputTag, FVector Direction)
+{
+    if (!QueuedNodeId.IsNone() || !SubmitInput(InputTag))
     {
-        // The listener may synchronously advance the montage to the next section.
-        bWindowAnnounced = true;
-        OnFirstComboWindow.Broadcast(ConfirmedAttackCount);
+        return false;
     }
+    AttackDirection = Direction.GetSafeNormal2D();
+    return true;
 }
 
 void UACT_AttackComponent::CloseInputWindow()
@@ -196,6 +200,14 @@ void UACT_AttackComponent::CloseInputWindow()
 bool UACT_AttackComponent::CommitTransition(FACT_ComboNode& OutAttackNode)
 {
     OutAttackNode = FACT_ComboNode();
+
+    // Decide only when the ability allows a section change. No nested GAS input event.
+    if (IsComboActive() && bInputWindowOpen && PendingNodeId.IsNone() && QueuedNodeId.IsNone()
+        && !bDecisionMade && OnComboDecision.IsBound())
+    {
+        bDecisionMade = true;
+        OnComboDecision.Broadcast(ConfirmedAttackCount);
+    }
 
     if (!IsComboActive() || !bInputWindowOpen || QueuedNodeId.IsNone() || !PendingNodeId.IsNone())
     {
@@ -233,7 +245,7 @@ bool UACT_AttackComponent::ConfirmAttack(bool bAccepted)
     }
 
     ++ConfirmedAttackCount;
-    bWindowAnnounced = false;
+    bDecisionMade = false;
     CurrentNodeId = PendingNodeId;
     PendingNodeId = NAME_None;
     QueuedNodeId = NAME_None;
@@ -248,6 +260,11 @@ void UACT_AttackComponent::EndCombo()
         return;
     }
 
+    if (OnComboDecision.IsBound() && !bDecisionMade)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[AICombo] %s node=%s ended before decision. Check interruption and transition notifies."),
+            *GetNameSafe(GetOwner()), *CurrentNodeId.ToString());
+    }
     CloseAttackWindows();
     ResetState();
     OnComboEnded.Broadcast();
@@ -325,7 +342,7 @@ FName UACT_AttackComponent::FindNextNode(FGameplayTag InputTag) const
 void UACT_AttackComponent::ResetState()
 {
     ConfirmedAttackCount = 0;
-    bWindowAnnounced = false;
+    bDecisionMade = false;
     ActiveComboData = nullptr;
     CurrentNodeId = NAME_None;
     PendingNodeId = NAME_None;

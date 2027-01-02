@@ -164,6 +164,11 @@ void UACT_GameplayAbility_Combo::HandleComboEvent(FGameplayEventData Payload)
     if (Payload.EventTag == ACTTags::Event_Combo_Window_Open)
     {
         ActiveAttack->OpenInputWindow();
+        if (ActiveAttack->OnComboDecision.IsBound())
+        {
+            TryCommitBufferedInput();
+            return;
+        }
         if (AACT_CharacterBase* Avatar = GetCombatAvatar())
         {
             Avatar->GetCombatInput()->Flush();
@@ -270,7 +275,17 @@ bool UACT_GameplayAbility_Combo::TransitionToAttack(const FACT_ComboNode& Attack
         Avatar->GetCombatState()->BeginAction(EACT_Action::Attack);
     }
     ActiveAttack->CloseAttackWindows();
+    ActiveAttack->OnRecoveryCancel.Unbind();
     AnimInstance->Montage_JumpToSection(AttackNode.SectionName, ActiveMontage);
+    if (ActiveAttack && ActiveAttack->OnComboDecision.IsBound())
+    {
+        UE_LOG(LogTemp, Log, TEXT("[AICombo] requested=%s current=%s"), *AttackNode.SectionName.ToString(),
+            *AnimInstance->Montage_GetCurrentSection(ActiveMontage).ToString());
+    }
+    if (!ActiveAttack || !IsActive() || bEndingAbility)
+    {
+        return false;
+    }
     ActiveAttack->NotifyAttackStarted();
     return true;
 }
@@ -284,7 +299,14 @@ void UACT_GameplayAbility_Combo::HandleTransition(FGameplayEventData Payload)
     }
 
     UACT_CombatStateComponent* Rules = Avatar->GetCombatState();
-    if (Payload.EventTag == ACTTags::Event_Combo_Transition)
+    const bool bTransition = Payload.EventTag == ACTTags::Event_Combo_Transition;
+    if (ActiveAttack->OnComboDecision.IsBound() && !ActiveAttack->IsInputWindowOpen()
+        && (bTransition || Payload.EventTag == ACTTags::Event_Cancel_Attack_Open))
+    {
+        // AI can decide at the transition notify even after the player's buffer closed.
+        ActiveAttack->OpenInputWindow();
+    }
+    if (bTransition)
     {
         if (!ActiveAttack->IsInputWindowOpen())
         {

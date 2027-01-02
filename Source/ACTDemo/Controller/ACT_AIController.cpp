@@ -47,7 +47,7 @@ void AACT_AIController::OnPossess(APawn* InPawn)
 
     if (UACT_AttackComponent* Attack = InPawn->FindComponentByClass<UACT_AttackComponent>())
     {
-        Attack->OnFirstComboWindow.AddUObject(this, &AACT_AIController::HandleComboWindow);
+        Attack->OnComboDecision.AddUObject(this, &AACT_AIController::HandleComboWindow);
     }
 
     DesiredMoveSpeed = Combat->CombatMoveSpeed;
@@ -120,7 +120,7 @@ void AACT_AIController::OnUnPossess()
     {
         if (UACT_AttackComponent* Attack = Unit->FindComponentByClass<UACT_AttackComponent>())
         {
-            Attack->OnFirstComboWindow.RemoveAll(this);
+            Attack->OnComboDecision.RemoveAll(this);
         }
     }
     ComboTarget.Reset();
@@ -152,31 +152,42 @@ void AACT_AIController::HandleComboWindow(int32 ConfirmedHits)
 {
     AACT_CharacterBase* Fighter = Cast<AACT_CharacterBase>(GetPawn());
     AACT_CharacterBase* Opponent = Cast<AACT_CharacterBase>(ComboTarget.Get());
-    if (!Combat || !bVisible || !IsLivingCombatant(Fighter) || !IsLivingCombatant(Opponent)
-        || Opponent != Target.Get() || ConfirmedHits >= Combat->MaxComboHits
-        || !Opponent->IsPlayerControlled() || Fighter->GetCombatState()->IsLocked())
+    if (!Combat || !IsLivingCombatant(Fighter) || !IsLivingCombatant(Opponent)
+        || !Opponent->IsPlayerControlled() || Fighter->GetCombatState()->IsLocked()
+        || (Target.IsValid() && Opponent != Target.Get()))
     {
+        UE_LOG(LogTemp, Log, TEXT("[AICombo] hit=%d interrupted or target lost"), ConfirmedHits);
         return;
     }
 
     UACT_AttackComponent* Attack = Fighter->GetAttackComponent();
-    if (!Attack->IsComboActive() || !Attack->IsInputWindowOpen()
-        || Fighter->GetDistanceTo(Opponent) > Combat->AttackRange * Combat->ComboRangeScale
-        || Opponent->GetAbilitySystemComponent()->HasMatchingGameplayTag(ACTTags::State_Dodging))
-    {
-        return;
-    }
-
+    const float Distance = Fighter->GetDistanceTo(Opponent);
     const FVector Direction = (Opponent->GetActorLocation() - Fighter->GetActorLocation()).GetSafeNormal2D();
-    if (FVector::DotProduct(Fighter->GetActorForwardVector(), Direction) < FMath::Cos(FMath::DegreesToRadians(Combat->AttackAngle))
-        || !LineOfSightTo(Opponent) || FMath::FRand() >= Combat->ComboContinueChance)
+    const float Limit = Combat->AttackRange * Combat->ComboRangeScale;
+    const TCHAR* Result = TEXT("accepted");
+    if (ConfirmedHits >= Combat->MaxComboHits)
     {
-        return;
+        Result = TEXT("hit limit");
+    }
+    else if (Distance > Limit || FVector::DotProduct(Fighter->GetActorForwardVector(), Direction) < 0.0)
+    {
+        Result = TEXT("out of reach or behind");
+    }
+    else if (Opponent->GetAbilitySystemComponent()->HasMatchingGameplayTag(ACTTags::State_Dodging) || !LineOfSightTo(Opponent))
+    {
+        Result = TEXT("dodging or occluded");
+    }
+    else if (Combat->ComboContinueChance < 1.0f && FMath::FRand() >= Combat->ComboContinueChance)
+    {
+        Result = TEXT("chance");
+    }
+    else if (!Attack->QueueDirectedFollowUp(ACTTags::Input_Attack_Light, Direction))
+    {
+        Result = TEXT("no valid light transition or montage");
     }
 
-    // Reuse player buffering and section transitions without restarting the attack cooldown.
-    const bool bQueued = Attack->RequestLightAttackInDirection(ACTTags::Ability_Attack_Combo, ACTTags::Input_Attack_Light, Direction);
-    UE_LOG(LogTemp, Verbose, TEXT("[AICombo] %s hit=%d followUpAccepted=%d"), *GetNameSafe(Fighter), ConfirmedHits, bQueued);
+    UE_LOG(LogTemp, Log, TEXT("[AICombo] %s node=%s hit=%d distance=%.0f limit=%.0f result=%s"),
+        *GetNameSafe(Fighter), *Attack->GetCurrentNodeId().ToString(), ConfirmedHits, Distance, Limit, Result);
 }
 
 void AACT_AIController::UpdateCombat()

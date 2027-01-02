@@ -169,7 +169,6 @@ void AACT_AIController::HandleComboWindow(int32 ConfirmedHits)
         || !Opponent->IsPlayerControlled() || Fighter->GetCombatState()->IsLocked()
         || (Target.IsValid() && Opponent != Target.Get()))
     {
-        UE_LOG(LogTemp, Display, TEXT("[AICombo] hit=%d interrupted or target lost"), ConfirmedHits);
         return;
     }
 
@@ -177,30 +176,16 @@ void AACT_AIController::HandleComboWindow(int32 ConfirmedHits)
     const float Distance = Fighter->GetDistanceTo(Opponent);
     const FVector Direction = (Opponent->GetActorLocation() - Fighter->GetActorLocation()).GetSafeNormal2D();
     const float Limit = Combat->AttackRange * Combat->ComboRangeScale;
-    const TCHAR* Result = TEXT("accepted");
-    if (ConfirmedHits >= Combat->MaxComboHits)
+    if (ConfirmedHits >= Combat->MaxComboHits || Distance > Limit
+        || FVector::DotProduct(Fighter->GetActorForwardVector(), Direction) < 0.0
+        || Opponent->GetAbilitySystemComponent()->HasMatchingGameplayTag(ACTTags::State_Dodging)
+        || !LineOfSightTo(Opponent)
+        || (Combat->ComboContinueChance < 1.0f && FMath::FRand() >= Combat->ComboContinueChance))
     {
-        Result = TEXT("hit limit");
-    }
-    else if (Distance > Limit || FVector::DotProduct(Fighter->GetActorForwardVector(), Direction) < 0.0)
-    {
-        Result = TEXT("out of reach or behind");
-    }
-    else if (Opponent->GetAbilitySystemComponent()->HasMatchingGameplayTag(ACTTags::State_Dodging) || !LineOfSightTo(Opponent))
-    {
-        Result = TEXT("dodging or occluded");
-    }
-    else if (Combat->ComboContinueChance < 1.0f && FMath::FRand() >= Combat->ComboContinueChance)
-    {
-        Result = TEXT("chance");
-    }
-    else if (!Attack->QueueDirectedFollowUp(ACTTags::Input_Attack_Light, Direction))
-    {
-        Result = TEXT("no valid light transition or montage");
+        return;
     }
 
-    UE_LOG(LogTemp, Display, TEXT("[AICombo] %s node=%s hit=%d distance=%.0f limit=%.0f result=%s"),
-        *GetNameSafe(Fighter), *Attack->GetCurrentNodeId().ToString(), ConfirmedHits, Distance, Limit, Result);
+    Attack->QueueDirectedFollowUp(ACTTags::Input_Attack_Light, Direction);
 }
 
 void AACT_AIController::UpdateCombat()

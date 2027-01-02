@@ -15,7 +15,6 @@
 #include "Combat/ACT_CombatInputComponent.h"
 #include "Weapon/ACT_EquipmentComponent.h"
 #include "Weapon/ACT_Weapon.h"
-#include "Debug/ACT_Debug.h"
 
 UACT_GameplayAbility_Combo::UACT_GameplayAbility_Combo()
 {
@@ -161,11 +160,6 @@ void UACT_GameplayAbility_Combo::HandleComboEvent(FGameplayEventData Payload)
     {
         return;
     }
-    if (GetCombatAvatar() && !GetCombatAvatar()->IsPlayerControlled())
-    {
-        UE_LOG(LogTemp, Display, TEXT("[AICombo] node=%s event=%s"),
-            *ActiveAttack->GetCurrentNodeId().ToString(), *Payload.EventTag.ToString());
-    }
     if (Payload.EventTag == ACTTags::Event_Combo_Window_Open)
     {
         ActiveAttack->OpenInputWindow();
@@ -282,11 +276,6 @@ bool UACT_GameplayAbility_Combo::TransitionToAttack(const FACT_ComboNode& Attack
     ActiveAttack->CloseAttackWindows();
     ActiveAttack->OnRecoveryCancel.Unbind();
     AnimInstance->Montage_JumpToSection(AttackNode.SectionName, ActiveMontage);
-    if (ActiveAttack && ActiveAttack->OnComboDecision.IsBound())
-    {
-        UE_LOG(LogTemp, Display, TEXT("[AICombo] requested=%s current=%s"), *AttackNode.SectionName.ToString(),
-            *AnimInstance->Montage_GetCurrentSection(ActiveMontage).ToString());
-    }
     if (!ActiveAttack || !IsActive() || bEndingAbility)
     {
         return false;
